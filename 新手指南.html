@@ -1,0 +1,151 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>新手指南 · 行测立体图形理解助手</title>
+<base target="_blank">
+<style>
+*{box-sizing:border-box}
+:root{--ink:#182e42;--soft:#50657a;--blue:#1653b6;--line:#d8e1e9;--teal:#006954}
+body{margin:0;background:#f5f7fa;color:var(--ink);font:16px/1.7 "Microsoft YaHei","PingFang SC",sans-serif}
+main{max-width:1080px;margin:auto;padding:26px 28px 64px}
+header,.row{display:flex;align-items:center;justify-content:space-between;gap:12px;flex-wrap:wrap}
+header{padding-bottom:16px;border-bottom:1px solid var(--line);font-size:14px}
+h1,h2,h3,p{margin:0}h1{font-size:clamp(24px,3vw,34px);line-height:1.4;letter-spacing:.02em;margin:8px 0}
+h2{font-size:21px;line-height:1.45;margin:8px 0 12px}h3{font-size:16px;margin:18px 0 4px}
+a{color:var(--blue);text-decoration-thickness:1px;text-underline-offset:4px;font-weight:600}
+a:hover{color:#093473}button{font:inherit;cursor:pointer}
+button:focus-visible,a:focus-visible,summary:focus-visible{outline:3px solid #e89425;outline-offset:4px}
+.hero{display:grid;grid-template-columns:1.25fr 1fr;align-items:center;gap:24px;padding:24px 0}
+.eyebrow{color:var(--teal);font-size:14px;font-weight:700}
+.muted,li{color:var(--soft)}strong,b{color:var(--ink)}
+.action{display:inline-block;text-decoration:none;padding:9px 17px;border-radius:8px;background:var(--blue);color:white;font-size:15px}
+.action:hover{background:#103e86;color:white}
+.actions{display:flex;flex-wrap:wrap;align-items:center;gap:18px;margin-top:18px;font-size:14px}
+.quiz,.card,details{background:white;border:1px solid var(--line);border-radius:14px}
+.quiz{padding:15px 20px;display:grid;grid-template-columns:128px 1fr;gap:18px;align-items:center;background:#eaf1fe;border-color:#cadbf7}
+.grid{display:grid;grid-template-columns:repeat(2,1fr);gap:5px}
+.grid button{border:1px solid #7794b9;color:#1c4677;font-weight:bold;background:white;border-radius:7px;min-height:54px;font-size:15px}
+.grid button:hover{outline:2px solid var(--blue)}
+.grid .dark{color:white;background:#263548;border-color:#263548}
+.grid .gap{color:#455e7d;border-style:dashed;background:transparent}
+.dir{text-align:center;color:var(--soft);font-size:13px;line-height:2}
+#feedback{font-size:15px;line-height:1.65;min-height:75px}
+#reset{color:var(--blue);padding:4px 0;background:transparent;border:0;font-size:14px;font-weight:600}
+.cards{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.card{display:flex;flex-direction:column;align-items:flex-start;padding:20px}
+.card p{font-size:14px;color:var(--soft)}
+.card a{margin-top:auto;padding-top:14px}
+ol{font-size:15px;padding-left:21px;margin:0 0 6px}
+li{padding-left:2px;margin-bottom:6px}li::marker{color:var(--blue);font-weight:700}
+.tip{margin:16px 0 20px;font-size:15px;border-left:3px solid #c88224;padding:4px 14px;color:#6b4b1f}
+details{font-size:15px;padding:12px 19px;margin:10px 0}
+summary{font-size:16px;font-weight:700;cursor:pointer}
+summary::marker{color:var(--blue)}
+details p,details ol{margin:10px 0 6px}
+footer{margin-top:22px;color:var(--soft);font-size:14px}
+@media(max-width:900px){.hero,.cards{grid-template-columns:1fr}.quiz{max-width:540px}.card{padding:16px}.card a{padding-top:6px}}
+@media(max-width:540px){main{padding:15px}.quiz{grid-template-columns:110px 1fr;gap:13px;padding:12px}.grid button{padding:0}.actions{gap:12px}}
+</style>
+</head>
+<body>
+<main>
+<header><strong>行测立体图形理解助手　/　新手指南</strong><a href="index.html" rel="noopener">打开工作台和新手引导 ↗</a></header>
+<section class="hero">
+  <div>
+    <span class="eyebrow">第一题 · 只有一层的 2 × 2 底板</span>
+    <h1>哪一个角能藏住黑块？</h1>
+    <p>用 2 个白块、1 个黑块，留 1 个空位。<br>从<b>正前方</b>和<b>左侧</b>看都只能看见两格白色。<br>先在小方格里点出你想放黑块的位置。</p>
+    <div class="actions"><a href="index.html?preset=accept-2x2x1-unique" class="action" rel="noopener">打开这道题的立体模型 ↗</a><a href="index.html?preset=accept-2x2x1-multi" rel="noopener">换成 3 白</a><a href="index.html?preset=accept-2x2x1-none" rel="noopener">换成 1 白 2 黑</a></div>
+  </div>
+  <div class="quiz">
+    <div>
+      <div class="dir">后</div>
+      <div class="grid" role="group" aria-label="选择黑块位置，上一行是后排">
+        <button>左后</button><button>右后</button><button>左前</button><button>右前</button>
+      </div>
+      <div class="dir">前 ↑</div>
+    </div>
+    <div><p id="feedback" aria-live="polite">从前看，前排会挡住后排。从左看，左列会挡住右列。</p><button id="reset">再试一次 ↺</button></div>
+  </div>
+</section>
+<div class="row"><h2>按题目给的信息选入口</h2><span class="muted" style="font-size:14px">下方示例会在新标签页打开，方便回来对照。</span></div>
+<div class="cards">
+  <section class="card">
+    <span class="eyebrow">01　手动搭建</span><h2>给了立体图，想看遮挡</h2>
+    <ol>
+      <li>打开江苏示例，点右侧<b>主视图左下角的黑格</b>。</li>
+      <li>看模型下方的顺序。最前的黑块，挡住了后面的两块白块。</li>
+      <li>点「恢复正常视图」，再选左侧<b>「查看」</b>。上下左右都能连续拖动旋转 360°。点方块查可见方向，点「复位」或按 R 回到初始视角和大小。</li>
+    </ol>
+    <a href="index.html?preset=jiangsu-2024-demo" rel="noopener">打开江苏遮挡示例 ↗</a>
+  </section>
+  <section class="card">
+    <span class="eyebrow">02　视图反推</span><h2>给了两张图，想验选项</h2>
+    <ol>
+      <li>打开甘肃演示，等自动计算完成。点右侧「显示提示」，逐步看顶层和块数。</li>
+      <li>找到「检验候选俯视图」，点<b>「展开」→「载入示例选项」→「检验此选项」</b>。</li>
+      <li>看到「此选项可行」后，点「复制到手动搭建 →」，核对 15 白、3 黑。</li>
+    </ol>
+    <a href="index.html?preset=gansu-2025-demo" rel="noopener">打开甘肃反推示例 ↗</a>
+  </section>
+  <section class="card">
+    <span class="eyebrow">03　六面展开</span><h2>给了长方体，想看展开</h2>
+    <ol>
+      <li>打开国考演示。左前顶角已选中，在右侧平面图里找出蓝框标出的 <b>3 格</b>。</li>
+      <li>点立体图中层的灰块。这一次只有 <b>2 格</b>亮起，因为只有两个面露在外面。</li>
+      <li>在<b>左侧「展开排法」</b>选「两排阶梯」。转动整张图用右侧「旋转 90°」。</li>
+    </ol>
+    <a href="index.html?preset=guokao-2024-demo" rel="noopener">打开国考展开示例 ↗</a>
+  </section>
+</div>
+<p class="tip"><b>想直接跟着做？</b> 打开工作台，点「新手引导」。每一步都有高亮提示和操作演示，随时可以退出。</p>
+<details>
+  <summary>怎样从零搭一张自己的题图？</summary>
+  <p>打开<a href="index.html" rel="noopener">工作台</a>，在「手动搭建」设宽、深、高。先点<b>左下角的「分层编辑」网格</b>加块。第 1 层是底层，网格上方是后排。也可以从画布上的加号放下第一块。</p>
+  <p>关闭灰色时，「循环」依次为空 → 黑 → 白 → 空。要连续涂好几格，选「白」「黑」或「橡皮」再拖涂。整块盒子可以先「全白」再画黑。按 Ctrl+Z 撤销。只想观察就选「查看」。</p>
+  <p>右侧展开「显示全部6向」可看固定方向。想用这份模型出题，切「视图反推」，先勾好需要的两张或三张图，再点左栏下方「从当前模型导入」→「开始反推」。如果后面还要反推，每边最多用 5 格。</p>
+</details>
+<details>
+  <summary>怎样录入自己的两视图或三视图？白、×、? 怎么填？</summary>
+  <ol>
+    <li>进入「视图反推」后点「新题」。按左右、前后、层数设宽深高。前后、左右、上下三组方向，每组最多选一个方向，共选两组或三组。</li>
+    <li>选左侧画笔涂格。<b>白</b>是看到白色实体，<b>×</b>是整个方向看过去一块也没有，<b>?</b>是没给信息。题目给了完整轮廓时，轮廓外的空位要填 ×。灰色为第三种实体色。</li>
+    <li>有数量就填，没有就留空。题目有要求时再勾选支撑、面相连或完整长方体。点「开始反推」。</li>
+    <li>两图时，点右侧视图小卡片 →「查看同组其他摆法」→ 再点具体的「摆法 #…」。三图时直接点模型卡片。试改前先选中要看的结果，再点「复制到手动搭建 →」。</li>
+  </ol>
+  <p>只想检验一个选项，保留两张已知图，在右栏展开候选。这里共用左侧画笔。「循环」的默认顺序为 ? → 白 → 黑 → × → ?。改完选项也要重新点「检验此选项」。</p>
+</details>
+<details>
+  <summary>为什么只有一张俯视图，却有 8 种摆法？</summary>
+  <p>用 2×2×2 网格，选主视和左视，两张都涂满白色，总数和白块都填 7，黑块填 0，结构条件都不勾。8 个位置只空 1 个，任何方向看去仍有白块挡在视线上。</p>
+  <p>右侧只有一种俯视图。点「查看同组其他摆法」可以看到空位在不同角落的 8 种模型。<b>两图模式先数第三张图的种类。</b> 若提示「未搜完」，没列出的选项仍可能成立。</p>
+</details>
+<details>
+  <summary>怎么旋转、补全和保存？</summary>
+  <p>同一尺寸换方向会整体旋转模型。更换规格如果会裁掉方块，工作台会先询问。缺块时可以手动补块，或点「锁定已有块并补全」，选好结果后复制到手动搭建。</p>
+  <p>工作台自动在本机保存草稿。通过本页链接打开的示例属于独立预览，请点「我的存档」保存版本或下载模型文件。要恢复切换示例前的进度，可以在原工作台打开「我的存档」→「恢复草稿」。</p>
+</details>
+<footer>示例按题型演示操作，题图和数量以你手上的试卷为准。指南和原页面放在同一个文件夹里即可使用。</footer>
+</main>
+<script>
+const squares = [...document.querySelectorAll('.grid button')];
+const names = squares.map(b => b.textContent);
+const feedback = document.getElementById('feedback');
+const hint = feedback.textContent;
+const answers = ['左后紧挨左侧，从左看会直接看见黑块。试试能被左列挡住的位置。','对了！右前和左后各放一块白色，正好从两个方向挡住右后的黑块。左前留空。','左前在两个方向都露出来了。试试能同时被前排和左列挡住的位置。','右前紧挨前方，从前看会直接看见黑块。再往后试一格。'];
+function paint(i){
+  squares.forEach((b,j)=>{
+    const label = i===1 ? ['白','黑','×','白'][j] : i===j ? '黑' : names[j];
+    b.textContent=label;
+    b.className=label==='黑'?'dark':label==='×'?'gap':'';
+    b.setAttribute('aria-label',names[j]+(label===names[j]?'':' '+label));
+  });
+  feedback.textContent=i<0?hint:answers[i];
+}
+squares.forEach((b,i)=>b.addEventListener('click',()=>paint(i)));
+document.getElementById('reset').addEventListener('click',()=>paint(-1));
+</script>
+</body>
+</html>

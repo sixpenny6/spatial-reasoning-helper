@@ -1,0 +1,470 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>行测立体图形理解助手</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 28 28" width="24" height="24">
+            <polygon points="14,2 25,8.2 14,14.4 3,8.2" fill="#3b82f6" />
+            <polygon points="3,8.2 14,14.4 14,26 3,19.8" fill="#1e293b" />
+            <polygon points="25,8.2 14,14.4 14,26 25,19.8" fill="#cbd5e1" stroke="#64748b" stroke-width="0.6" />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>行测立体图形理解助手</h1>
+          <span class="brand-sub" id="saveStatus" role="status">本机草稿</span>
+        </div>
+      </div>
+
+      <nav class="mode-tabs" role="tablist" aria-label="工作模式">
+        <button class="mode-tab active" data-mode="build" role="tab" aria-selected="true">
+          手动搭建
+        </button>
+        <button class="mode-tab" data-mode="solve" role="tab" aria-selected="false">
+          视图反推
+        </button>
+        <button class="mode-tab" data-mode="unfold" role="tab" aria-selected="false">
+          六面展开
+        </button>
+      </nav>
+
+      <div class="topbar-actions">
+        <label class="preset-picker">
+          <span class="preset-label">示例</span>
+          <select id="presetSelect" aria-label="选择示例题目">
+            <option value="">选择练习题</option>
+          </select>
+        </label>
+        <button id="btnGrayToggle" class="chip-toggle" title="启用灰色作为第三种实体颜色（如 2024 国考 / 2026 河南）">
+          <span class="swatch-dot gray"></span>灰色
+        </button>
+        <button id="btnLibrary" class="chip-toggle">我的存档</button>
+        <button id="btnGuide" class="btn-primary">新手引导</button>
+      </div>
+    </header>
+
+    <!-- Notice / Preset Description Banner (shown when preset loaded) -->
+    <div id="contextBanner" class="context-banner hidden">
+      <div class="context-banner-text">
+        <strong id="contextBannerTitle"></strong>
+        <span id="contextBannerDesc"></span>
+      </div>
+      <button id="btnCloseBanner" class="icon-btn" title="关闭提示">×</button>
+    </div>
+
+    <section id="lesson" class="lesson hidden" aria-label="跟练">
+      <span id="lessonStep"></span>
+      <div id="lessonCopy" role="status" aria-live="polite"></div>
+      <button id="lessonNext" class="btn-primary">下一步</button>
+      <button id="lessonEnd" class="link-btn">退出练习</button>
+    </section>
+    <!-- Main 3-Column Workbench -->
+    <main class="workbench">
+      <!-- LEFT PANEL: Mode-specific input -->
+      <aside class="panel panel-left" id="leftPanel">
+        <!-- Build Mode Left -->
+        <section class="panel-section" data-mode-panel="build">
+          <div class="card">
+            <div class="card-head">
+              <h2>尺寸与填充</h2>
+              <span class="dim-badge" id="dimSummary">3×3×3</span>
+            </div>
+            <div class="preset-pills">
+              <button class="pill-btn" data-dim-preset="2,2,2">2×2×2</button>
+              <button class="pill-btn" data-dim-preset="2,2,3">2×2×3</button>
+              <button class="pill-btn" data-dim-preset="3,3,3">3×3×3</button>
+              <button class="pill-btn" data-dim-preset="2,2,1">2×2×1</button>
+            </div>
+            <div class="dims-row">
+              <label><span>宽(左右)</span><input type="number" id="dimW" min="1" max="5" value="3" /></label>
+              <label><span>深(前后)</span><input type="number" id="dimD" min="1" max="5" value="3" /></label>
+              <label><span>高(层数)</span><input type="number" id="dimH" min="1" max="5" value="3" /></label>
+            </div>
+            <div class="quick-fill-row">
+              <button class="btn-sm" id="btnFillWhite">全白</button>
+              <button class="btn-sm" id="btnFillBlack">全黑</button>
+              <button class="btn-sm gray-only hidden" id="btnFillGray">全灰</button>
+              <button class="btn-sm btn-danger-ghost" id="btnClearModel">清空</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2>选择画笔</h2>
+              <div class="undo-group">
+                <button class="icon-btn" id="btnUndo" title="撤销 (Ctrl+Z)" disabled>↶</button>
+                <button class="icon-btn" id="btnRedo" title="重做 (Ctrl+Y)" disabled>↷</button>
+              </div>
+            </div>
+            <div class="brush-bar" id="buildBrushBar">
+              <button class="brush-btn active" data-brush="cycle" title="单击循环：空 → 黑 → 白 → 空">循环</button>
+              <button class="brush-btn" data-brush="2" title="画白块 (W)"><span class="swatch-dot white"></span>白</button>
+              <button class="brush-btn" data-brush="1" title="画黑块 (B)"><span class="swatch-dot black"></span>黑</button>
+              <button class="brush-btn gray-only hidden" data-brush="3" title="画灰块 (G)"><span class="swatch-dot gray"></span>灰</button>
+              <button class="brush-btn" data-brush="0" title="橡皮擦除 (E)">橡皮</button>
+              <button class="brush-btn" data-brush="inspect" title="点选查看可见性">查看</button>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2>分层编辑</h2>
+              <button class="link-btn" id="btnToggleSliceMode" title="在三维区突出显示当前编辑层">高亮当前层</button>
+            </div>
+            <div class="layer-tabs" id="layerTabs"></div>
+            <div class="layer-grid-wrap">
+              <span class="edge-label edge-top">后</span>
+              <span class="edge-label edge-bottom">前</span>
+              <span class="edge-label edge-left">左</span>
+              <span class="edge-label edge-right">右</span>
+              <div class="layer-grid" id="layerGrid"></div>
+            </div>
+            <p class="hint-micro">第 1 层是底层。点格子加块，选中「白」「黑」或「橡皮」后可拖涂。</p>
+          </div>
+        </section>
+
+        <!-- Solve Mode Left -->
+        <section class="panel-section hidden" data-mode-panel="solve">
+          <div class="card">
+            <div class="card-head"><h2>1　设定尺寸</h2>
+              <button class="link-btn" id="btnResetQuestion">新题</button>
+            </div>
+            <div class="preset-pills inline">
+              <button class="pill-btn sm" data-solve-dim="2,2,1">2×2×1</button>
+              <button class="pill-btn sm" data-solve-dim="2,2,2">2×2×2</button>
+              <button class="pill-btn sm" data-solve-dim="2,2,3">2×2×3</button>
+              <button class="pill-btn sm" data-solve-dim="3,3,3">3×3×3</button>
+            </div>
+            <div class="dims-row">
+              <label><span>宽</span><input type="number" id="solveW" min="1" max="5" value="3" /></label>
+              <label><span>深</span><input type="number" id="solveD" min="1" max="5" value="3" /></label>
+              <label><span>高</span><input type="number" id="solveH" min="1" max="5" value="3" /></label>
+            </div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2>2　画已知视图</h2>
+              <span class="muted-mini" id="activeViewCount">已选 2 张</span>
+            </div>
+            <div class="view-select-grid">
+              <label class="toggle-chip">
+                <input type="checkbox" class="solve-view-check" value="front" checked /> 主视
+              </label>
+              <label class="toggle-chip">
+                <input type="checkbox" class="solve-view-check" value="back" /> 后视
+              </label>
+              <label class="toggle-chip">
+                <input type="checkbox" class="solve-view-check" value="left" checked /> 左视
+              </label>
+              <label class="toggle-chip">
+                <input type="checkbox" class="solve-view-check" value="right" /> 右视
+              </label>
+              <label class="toggle-chip">
+                <input type="checkbox" class="solve-view-check" value="top" /> 俯视
+              </label>
+              <label class="toggle-chip">
+                <input type="checkbox" class="solve-view-check" value="bottom" /> 仰视
+              </label>
+            </div>
+            <div class="brush-bar compact" id="solveBrushBar">
+              <button class="brush-btn active" data-sbrush="cycle">循环</button>
+              <button class="brush-btn" data-sbrush="2"><span class="swatch-dot white"></span>白</button>
+              <button class="brush-btn" data-sbrush="1"><span class="swatch-dot black"></span>黑</button>
+              <button class="brush-btn gray-only hidden" data-sbrush="3"><span class="swatch-dot gray"></span>灰</button>
+              <button class="brush-btn" data-sbrush="0">×空</button>
+              <button class="brush-btn" data-sbrush="-1">?未知</button>
+            </div>
+            <div id="solveViewEditors" class="solve-editors"></div>
+            <p class="hint-micro">白格是白块，× 表示这条视线上没有方块，? 表示未知。</p>
+            <button class="link-btn" id="btnFinishEmpty">把剩下的 ? 填成 ×</button>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2>3　补充条件（可选）</h2>
+              <button class="link-btn" id="btnClearCounts">清空限制</button>
+            </div>
+            <div class="counts-inputs">
+              <label><span>总块数</span><input type="number" id="cntTotal" min="0" placeholder="不限" /></label>
+              <label><span>白块</span><input type="number" id="cntWhite" min="0" placeholder="不限" /></label>
+              <label><span>黑块</span><input type="number" id="cntBlack" min="0" placeholder="不限" /></label>
+              <label class="gray-only hidden"><span>灰块</span><input type="number" id="cntGray" min="0" placeholder="不限" /></label>
+            </div>
+            <details id="structureOptions"><summary>支撑、相连或完整长方体</summary><div class="check-list">
+              <label><input type="checkbox" id="optSupport" /> 每块下方有支撑（不可悬空）</label>
+              <label><input type="checkbox" id="optConnected" /> 所有块通过面相连</label>
+              <label><input type="checkbox" id="optFullCuboid" /> 完整长方体（不留空位）</label>
+            </div>
+            </details>
+          </div>
+          <div class="solve-actions">
+            <button class="btn-primary" id="btnRunSolve">开始反推</button>
+            <button class="btn-secondary hidden" id="btnCancelSolve">停止</button>
+            <button class="btn-sm" id="btnUseCurrentViews" title="导入手动搭建区的投影与各色块数">从当前模型导入</button>
+          </div>
+        </section>
+
+        <!-- Unfold Mode Left -->
+        <section class="panel-section hidden" data-mode-panel="unfold">
+          <div class="card">
+            <div class="card-head">
+              <h2>模型尺寸</h2>
+              <span class="dim-badge" id="unfoldDimBadge">2×2×3</span>
+            </div>
+            <div class="preset-pills size-options">
+              <button class="pill-btn" data-unfold-dim="2,2,2">2×2×2 正方体</button>
+              <button class="pill-btn" data-unfold-dim="2,2,3">2×2×3 长方体</button>
+              <button class="pill-btn" data-unfold-dim="2,3,2">2×3×2</button>
+              <button class="pill-btn" data-unfold-dim="3,2,2">3×2×2</button>
+            </div>
+            <p class="hint-micro">同尺寸换向会旋转模型。换规格可撤销。</p><p class="hint-micro" id="unfoldSurfaceSummary">6 个面，共 32 个小方格。</p>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2>展开排法</h2>
+              <span class="muted-mini" id="unfoldLayoutCount">6 种</span>
+            </div>
+            <div class="net-thumbs" id="netThumbGrid"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2>基准面与朝向</h2>
+            </div>
+            <div class="base-face-grid" id="baseFacePicker">
+              <button class="pill-btn sm active" data-base-face="F">前 F</button>
+              <button class="pill-btn sm" data-base-face="B">后 B</button>
+              <button class="pill-btn sm" data-base-face="L">左 L</button>
+              <button class="pill-btn sm" data-base-face="R">右 R</button>
+              <button class="pill-btn sm" data-base-face="U">上 U</button>
+              <button class="pill-btn sm" data-base-face="D">下 D</button>
+            </div>
+            <div class="quick-fill-row mt-8">
+              <button class="btn-sm" id="btnRotateBase">旋转基准面 90°</button>
+              <button class="btn-sm" id="btnToggleCornerIds">临时角块编号</button>
+            </div>
+            <p class="hint-micro">开启角块编号可直观验证每种展开图折回后位置与朝向是否一致。</p>
+          </div>
+        </section>
+      </aside>
+
+      <!-- CENTER VIEWPORT: Shared Interactive 3D Canvas -->
+      <section class="viewport-center">
+        <div class="canvas-toolbar">
+          <div class="camera-snaps" id="cameraSnaps">
+            <button class="cam-btn" data-cam="front" title="主视 (1)">前</button>
+            <button class="cam-btn" data-cam="back" title="后视 (2)">后</button>
+            <button class="cam-btn" data-cam="left" title="左视 (3)">左</button>
+            <button class="cam-btn" data-cam="right" title="右视 (4)">右</button>
+            <button class="cam-btn" data-cam="top" title="俯视 (5)">上</button>
+            <button class="cam-btn" data-cam="bottom" title="仰视 (6)">下</button>
+            <span class="toolbar-sep"></span>
+            <button class="cam-btn active" data-cam="iso" title="恢复初始视角和大小 (R)">复位</button>
+          </div>
+          <div class="viewport-toggles">
+            <label class="mini-check"><input type="checkbox" id="chkEmptySlots" /> 空槽</label>
+            <label class="mini-check"><input type="checkbox" id="chkDirMarkers" checked /> 方向标</label>
+            <label class="mini-check"><input type="checkbox" id="chkPersp" /> 透视</label>
+          </div>
+        </div>
+
+        <div class="canvas-stage">
+          <div id="stageHelp" class="stage-help hidden"></div>
+          <div class="zoom-tools" aria-label="缩放模型">
+            <button id="zoomOut" aria-label="缩小">−</button>
+            <button id="zoomFit" title="恢复原始大小">100%</button>
+            <button id="zoomIn" aria-label="放大">＋</button>
+          </div>
+          <canvas id="canvas3d"></canvas>
+          <div class="viewport-status-pill" id="viewportStatus">
+            <span>拖动可旋转 360° · 滚轮缩放</span>
+          </div>
+          <div id="clearHighlightBar" class="floating-clear hidden">
+            <span id="clearHighlightLabel">正在高亮遮挡视线</span>
+            <button id="btnClearHighlight" class="btn-xs">恢复正常视图</button>
+          </div>
+        </div>
+
+        <!-- Bottom Inspector Strip (Ray order / Voxel visibility / Unfold link) -->
+        <div class="inspector-strip" id="inspectorStrip">
+          <div class="inspector-empty">
+            点击任意视图格查看从近到远的遮挡关系，或点击三维方块查看它在各方向的可见性。
+          </div>
+        </div>
+      </section>
+
+      <!-- RIGHT PANEL: Live Verification / Solver Results / 2D Net -->
+      <aside class="panel panel-right" id="rightPanel">
+        <!-- Build Mode Right -->
+        <section class="panel-section" data-mode-panel="build">
+          <div class="card">
+            <div class="card-head">
+              <h2>实时统计</h2>
+              <button class="link-btn" id="btnSendToUnfold">展开此模型 →</button>
+            </div>
+            <div class="stats-row" id="buildStats"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2>各方向视图</h2>
+              <label class="mini-check"><input type="checkbox" id="chkAllSixViews" /> 显示全部6向</label>
+            </div>
+            <div class="ortho-views-grid" id="buildOrthoViews"></div>
+            <p class="hint-micro">点视图中的格子，看谁挡住了谁。旋转模型时，题目的方向保持不变。</p>
+          </div>
+        </section>
+
+        <!-- Solve Mode Right -->
+        <section class="panel-section hidden" data-mode-panel="solve">
+          <div class="card" id="activeConstraintsCard">
+            <div class="card-head">
+              <h2>当前生效条件</h2>
+              <span class="cred-badge idle" id="solveCredBadge">待计算</span>
+            </div>
+            <div class="condition-chips" id="activeConditionChips"></div>
+            <div id="solveProgressBar" class="progress-line hidden">
+              <div class="progress-pulse"></div>
+              <span id="solveProgressText">正在排查...</span>
+            </div>
+            <div id="conflictBox" class="conflict-box hidden" role="status"></div>
+            <button class="link-btn hidden" id="unlockBlocks">解除原方块锁定</button>
+          </div>
+
+          <!-- Guided step-by-step hints -->
+          <div class="card" id="hintCard">
+            <div class="card-head">
+              <h2>分步提示</h2>
+              <button class="link-btn" id="btnResetHints">重置</button>
+            </div>
+            <div id="hintContent" class="hint-content">
+              <p class="hint-intro">可以先自己判断，或点击下方逐步显示确定性提示。</p>
+            </div>
+            <div class="hint-actions">
+              <button class="btn-sm btn-accent-soft" id="btnNextHint">显示提示</button>
+              <button class="btn-sm hidden" id="btnClearHintHighlight">取消高亮</button>
+            </div>
+          </div>
+
+          <!-- Candidate 3rd View Verification (shown in 2-view mode) -->
+          <div class="card hidden" id="candidateCard">
+            <div class="card-head">
+              <h2 id="candidateTitle">验证缺失选项</h2>
+              <button class="link-btn" id="btnToggleCandidate">展开</button>
+            </div>
+            <div id="candidateBody" class="hidden">
+              <p class="hint-micro">和已知视图共用画笔。选「循环」可依次切换 ?、白、黑和空位。</p>
+              <div class="candidate-wrap">
+                <div class="ortho-cell-editor-wrap" id="candidateEditorWrap"></div>
+                <div class="candidate-actions">
+                  <button class="btn-sm btn-primary-soft" id="btnCheckCandidate">检验此选项</button>
+                  <button class="btn-sm" id="btnClearCandidate">清空</button>
+                  <button class="btn-sm hidden" id="btnFillDemoCandidate">载入示例选项</button>
+                </div>
+              </div>
+              <div id="candidateResult" class="candidate-result hidden" role="status"></div>
+            </div>
+          </div>
+
+          <!-- Results List -->
+          <div class="card">
+            <div class="card-head">
+              <h2 id="resultsTitle">反推结果</h2></div><div class="result-actions">
+              <div class="row-gap">
+                <button class="link-btn hidden" id="btnEnumGroupModels">查看同组其他摆法</button>
+                <button class="link-btn hidden" id="btnCopyToNet">复制并展开 →</button>
+                <button class="link-btn hidden" id="btnCopyToBuild">复制到手动搭建 →</button>
+              </div>
+            </div>
+            <div id="resultsSummary" class="results-summary">点击左侧「开始反推」查看符合条件的视图或模型。</div>
+            <div id="resultsList" class="results-list"></div>
+          </div>
+        </section>
+
+        <!-- Unfold Mode Right -->
+        <section class="panel-section hidden" data-mode-panel="unfold">
+          <div id="unfoldWarning" class="warn-box hidden">
+            <div class="warn-text"></div>
+            <div class="row-gap"><button class="btn-sm" id="backToBuild">手动补块</button>
+            <button class="btn-sm btn-primary-soft" id="btnCompleteCuboidSolve">锁定已有块并补全</button></div>
+          </div>
+
+          <div class="card card-net">
+            <div class="card-head">
+              <h2>二维外表面展开图</h2>
+              <div class="net-toolbar">
+                <button class="btn-xs" id="btnRotateNet" title="整张图顺时针旋转 90°">旋转 90°</button>
+                <button class="btn-xs" id="btnExportPng" title="导出高清 PNG 图片">导出 PNG</button>
+              </div>
+            </div>
+            <div class="net-toggles">
+              <label class="mini-check"><input type="checkbox" id="chkFaceLabels" checked /> 面名</label>
+              <label class="mini-check"><input type="checkbox" id="chkCreases" checked /> 折线</label>
+              <label class="mini-check"><input type="checkbox" id="chkEdgePairs" checked /> 公共边</label>
+            </div>
+            <div class="net-stage" id="netStage">
+              <svg id="netSvg" xmlns="http://www.w3.org/2000/svg"></svg>
+            </div>
+            <div class="net-verify-bar" id="netVerifyBar"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <h2>联动信息</h2>
+              <span class="muted-mini" id="unfoldSelBadge">未选中方块</span>
+            </div>
+            <div id="unfoldLinkInfo" class="hint-micro">
+              点击展开图中的任意小方格，或点击中间立体模型：角块会同步标亮 3 格，长棱中段方块会标亮 2 格。悬停外边缘可查看折回后相接的另一条边。
+            </div>
+          </div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <dialog id="guideDialog" class="pop">
+    <div class="pop-heading"><h2>跟着做一道题</h2><button data-close aria-label="关闭新手引导">×</button></div>
+    <p>每个练习都有操作提示。结束或退出时，会恢复你原来的工作台。</p>
+    <button class="lesson-choice" data-lesson="build"><b>01</b><span><strong>搭一排方块，看谁挡住了谁</strong><small>从空网格开始，学会放块和查看遮挡</small></span>›</button>
+    <button class="lesson-choice" data-lesson="solve"><b>02</b><span><strong>看两张白色视图，找出隐藏的黑块</strong><small>亲手反推，再比较不同的摆法</small></span>›</button>
+    <button class="lesson-choice" data-lesson="unfold"><b>03</b><span><strong>展开长方体，追踪同一个角块</strong><small>切换排法，观察三维方块如何对应平面格</small></span>›</button>
+    <details><summary>几个容易混淆的操作</summary>
+      <p>分层编辑的上方是后排，第 1 层在最下面。点空格放方块。上下左右都可以连续拖动旋转，题目的方向保持不变。点「复位」或按 R 回到初始视角和大小。</p>
+      <p>白色是看见白块，× 是整条视线没有方块，? 是还没给条件。主视与后视、左视与右视、俯视与仰视各选一个方向，选两组或三组即可。</p>
+      <p>摆不出来时，红框会标出需要一起核对的格子和条件。点中间的小图或条件可以回到填写位置。改动后重新反推，或重新检验候选图。</p>
+      <p>两图反推时，先按第三张图分组。点「查看同组其他摆法」才能比较内部模型。结果写着「未搜完」时，其他摆法仍有可能。</p>
+      <p>从示例练习回到自己的模型，可在「我的存档」中打开切换前的草稿。需要跨浏览器使用时可下载模型文件。</p>
+    </details>
+  </dialog>
+  <dialog id="libraryDialog" class="pop">
+    <div class="pop-heading"><h2>我的存档</h2><button data-close aria-label="关闭存档">×</button></div>
+    <p id="storageNote">草稿自动保存在当前浏览器。给模型取名，可以留存多个版本。</p>
+    <div class="save-row"><input id="saveName" aria-label="模型名称" placeholder="模型名称" maxlength="40"><button class="btn-primary" id="saveModel">保存模型</button></div>
+    <div id="saveList"></div>
+    <div class="file-tools"><button class="btn-sm" id="exportModel">下载模型文件</button><button class="btn-sm" id="importModel">打开模型文件</button>
+      <input type="file" accept=".json,application/json" class="hidden" id="modelFile"></div>
+    <p id="saveNotice" role="status"></p>
+  </dialog>
+  <div id="toast" class="toast hidden" role="status"></div>
+
+  <script src="core.js"></script>
+  <script src="solver.js"></script>
+  <script src="diagnostics.js"></script>
+  <script src="unfold.js"></script>
+  <script src="renderer3d.js"></script>
+  <script src="library.js"></script>
+  <script src="workspace.js"></script>
+  <script src="conflict-ui.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>

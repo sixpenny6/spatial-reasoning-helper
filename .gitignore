@@ -1,0 +1,27 @@
+# Local environment and credentials
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+*.pfx
+*.p12
+
+# Editors and operating systems
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+desktop.ini
+*.swp
+*~
+
+# Local tools and generated output
+node_modules/
+coverage/
+*.log
+*.tmp
+*.bak
+exports/
+六面展开_*.png
+立体模型-*.json
