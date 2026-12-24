@@ -7,3 +7,4 @@
 - 仅提交与本次任务相关的源代码、测试及文档。保留无关的本地改动，禁止提交凭据、浏览器草稿或用户导出的模型。
 - 默认向 `origin` 的 `main` 分支推送，目标为 `https://github.com/sixpenny6/spatial-reasoning-helper.git`。检查远端地址和分支状态，保留其他提交。禁止强制覆盖远端历史。
 - 推送后核对 GitHub 上的提交与本地提交，向用户报告提交链接和测试结果。如果推送失败，保留本地提交并说明原因。
+- GitHub Pages 从 `main` 根目录自动发布到 https://sixpenny6.github.io/spatial-reasoning-helper/ 。保留 `.nojekyll` 和相对资源路径。推送后确认部署对应本次提交，检查在线入口及本次改动。
