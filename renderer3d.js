@@ -48,6 +48,26 @@
     return compose([0,0,Math.sin(yaw/2),Math.cos(yaw/2)], [-Math.sin(pitch/2),0,0,Math.cos(pitch/2)]);
   }
 
+  function cornerOrientation(x,y,z) {
+    return presetOrientation({yaw:Math.atan2(x,-y),pitch:Math.atan2(z,Math.SQRT2)});
+  }
+
+  // Align the screen with the actual paper, including any rotation of the sheet.
+  function sheetOrientation(net) {
+    const root = net.faces.find(f => f.faceId === net.baseFaceId);
+    const view = Object.keys(VIEW_DEFS).find(k => VIEW_DEFS[k].face === root.faceId);
+    const {u,v} = global.SpatialUnfold.FACE_BASES[root.faceId];
+    const dot = a => a.reduce((sum,x,i) => sum+x*root.u[i],0);
+    const half = Math.atan2(dot(v),dot(u))/2;
+    return compose(presetOrientation(CAMERA_PRESETS[view]),[0,Math.sin(half),0,Math.cos(half)]);
+  }
+
+  function interpolate(from,to,t) {
+    const sign = from.reduce((sum,v,i) => sum+v*to[i],0) < 0 ? -1 : 1;
+    const p = t*t*(3-2*t);
+    return unit(from.map((v,i) => v*(1-p) + to[i]*sign*p));
+  }
+
   function dragOrientation(dx,dy) {
     const distance = Math.hypot(dx,dy);
     const half = distance * RADIANS_PER_PIXEL / 2;
@@ -113,6 +133,7 @@
         selectedVoxel: null,   // "x,y,z"
         faceColors: null,      // Optional outer surface colors, e.g. { 'F:0,0,1': CELL.BLACK }
         selectedFaceKey: null, // One square of the folded net
+        foldNet: null, foldProgress: 1,
         rayHighlight: null,    // { firstKey, occludedKeys:Set, ordered:[{key,order,status,val}] }
         diffKeys: null,        // Set of "x,y,z"
         hintHighlight: null,   // { type: 'layer-top'|'lower-layers'|'columns', cells:Set }
@@ -188,11 +209,28 @@
     snapToCorner(xSign, ySign, zSign) {
       // Equal view weights for all three faces of the chosen corner.
       this.options.activePresetView = null;
-      this.targetOrientation = presetOrientation({
-        yaw: Math.atan2(xSign, -ySign),
-        pitch: Math.atan2(zSign, Math.SQRT2),
-      });
+      this.targetOrientation = cornerOrientation(xSign,ySign,zSign);
       this._startAnim();
+    }
+
+    setFoldProgress(net,t,corner) {
+      if (this._animationFrame !== null) cancelAnimationFrame(this._animationFrame);
+      this._animationFrame = null;
+      this.hoverHit = null;
+      const previous = this.options.foldProgress;
+      if (corner || !this.foldView || this.foldView.current !== this.orientation) {
+        // After a manual orbit keep that viewing angle as the new end of the
+        // camera move. Scrubbing back to zero still shows the exact flat net.
+        this.foldView = {
+          end:corner ? cornerOrientation(...corner) : this.orientation,
+          until:corner ? 1 : previous
+        };
+      }
+      const {end,until} = this.foldView;
+      this.orientation = t >= until && t > 0 ? end :
+        interpolate(sheetOrientation(net),end,t/Math.max(until,.0001));
+      this.foldView.current = this.targetOrientation = this.orientation;
+      this.setOptions({foldNet:net, foldProgress:t, activePresetView:null});
     }
 
     _notifyCameraChange() {
@@ -388,6 +426,12 @@
       bg.addColorStop(1, '#f1f4f8');
       ctx.fillStyle = bg;
       ctx.fillRect(0, 0, W, H);
+
+      if (this.options.foldNet) {
+        this.hitPolys = global.SpatialFoldView.draw(this, FACE_PALETTE);
+        ctx.restore();
+        return;
+      }
 
       const { camPos, right, up } = this._getBasis();
       const maxDim = Math.max(w, d, h, 2);

@@ -7,8 +7,74 @@ require('../unfold.js');
 require('../fold.js');
 
 const {CELL, VIEW_DEFS, VoxelModel} = globalThis.SpatialCore;
-const {getPresetsForModel, buildNet, reorientModel} = globalThis.SpatialUnfold;
-const {create, restore, paint, build, reorient} = globalThis.SpatialFold;
+const {getPresetsForModel, buildNet, reorientModel, FACE_BASES} = globalThis.SpatialUnfold;
+const {create, restore, paint, stamp, build, reorient} = globalThis.SpatialFold;
+
+test('纸盒每面一格，换图案和擦除都不改变底色、其他面或之前的快照', () => {
+  const draft = create(1,1,1);
+  const {net} = build(draft);
+  assert.equal(net.totalCells, 6);
+  assert.ok(net.faces.every(face => face.cells.length === 1 && !face.symbol));
+  const [front, right] = net.faces;
+  paint(draft, front.cells[0], CELL.BLACK);
+  assert.equal(stamp(draft, front, 'arrow', 2), true);
+  assert.equal(stamp(draft, front, 'arrow', 2), false);
+  assert.equal(stamp(draft, right, 'triangle'), true);
+  const snapshot = {...draft};
+  assert.equal(stamp(draft, front, 'circle'), true);
+  assert.equal(build(draft).net.faces[0].symbol.type, 'circle');
+  assert.equal(stamp(draft, front, null), true);
+  assert.equal(stamp(draft, front, null), false);
+  const next = build(draft).net.faces;
+  assert.equal(next[0].symbol, undefined);
+  assert.equal(next[0].cells[0].val, CELL.BLACK);
+  assert.deepEqual(next[1].symbol, {type:'triangle',turn:0});
+  assert.deepEqual(build(snapshot).net.faces[0].symbol, {type:'arrow',turn:2});
+  assert.equal(stamp(create(1,1,2), front, 'arrow'), false);
+});
+
+test('纸盒换排法、基准面与纸张朝向后，六个图案仍指向相同的空间方向', () => {
+  const draft = create(1,1,1);
+  const types = ['arrow','triangle','circle','square','half','arrow'];
+  const direction = ({u,v}, turn) => (turn % 2 ? v : u).map(x => (turn < 2 ? x : -x) || 0);
+  const expected = {};
+  const net = build({...draft, presetId:'cube-222',baseFaceId:'D',globalRotSteps:1}).net;
+  net.faces.forEach((face, i) => {
+    stamp(draft, face, types[i], i%4);
+    expected[face.faceId] = [types[i], direction(face, i%4)];
+  });
+  for (const [id, symbol] of Object.entries(draft.symbols)) {
+    assert.deepEqual([symbol.type, direction(FACE_BASES[id], symbol.turn)], expected[id]);
+  }
+  for (const {id} of getPresetsForModel(1,1,1)) for (const base of Object.keys(FACE_BASES)) {
+    for (let spin = 0; spin < 4; spin++) for (let turn = 0; turn < 4; turn++) {
+      const paper = build({...draft, presetId:id, baseFaceId:base, baseRotSteps:spin, globalRotSteps:turn});
+      for (const f of paper.net.faces) {
+        assert.deepEqual([f.symbol.type, direction(f, f.symbol.turn)], expected[f.faceId]);
+      }
+    }
+  }
+});
+
+test('纸盒存档兼容没有图案的旧档，拒绝错误的类型、面、尺寸或角度', () => {
+  const draft = create(1,1,1);
+  assert.deepEqual(restore(draft), draft);
+  const face = build(draft).net.faces[0];
+  const valid = {type:'half',turn:3};
+  for (const bad of [null, [], {X:valid}, {F:null}, {D:[]}, JSON.parse('{"__proto__":{}}')]) {
+    assert.throws(() => restore({...draft, symbols:bad}));
+  }
+  for (const bad of [{type:'line', turn:0}, ...[-1,0.1,'1',null,4].map(turn => ({type:'arrow',turn}))]) {
+    assert.throws(() => restore({...draft, symbols:{U:bad}}));
+    assert.equal(stamp(draft, face, bad.type, bad.turn), false);
+  }
+  assert.throws(() => restore({...create(2,2,2), symbols:{R:valid}}));
+  draft.symbols = {R:valid};
+  const copy = restore(draft);
+  assert.deepEqual(copy, draft);
+  copy.symbols.R.turn = 0;
+  assert.equal(draft.symbols.R.turn, 3);
+});
 
 test('一块的三个面可独立着色，整块联动能补齐或擦除相邻面', () => {
   const draft = create();

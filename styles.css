@@ -1385,6 +1385,8 @@ body.learning :is(#netToFold,#foldTransfer,.fold-advanced,.fold-sizes) {display:
   header.topbar .mode-tab {font-size:12px;padding-inline:3px}
 }
 .fold-sizes {display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.fold-sizes button:first-child {grid-column:1/-1}
+#foldSizeHelp {margin-top:8px}
 .fold-advanced {margin-top:10px;color:var(--text-secondary);font-size:12px}
 .fold-advanced summary {cursor:pointer}
 #foldDims,.fold-base {display:flex;gap:6px;align-items:end;margin-top:9px;justify-content:space-between}
@@ -1401,10 +1403,26 @@ body.learning :is(#netToFold,#foldTransfer,.fold-advanced,.fold-sizes) {display:
   border-radius:10px;overflow:auto;margin:12px 0 8px;padding:15px 10px;min-height:205px;
 }
 #foldGrid {
-  width:min(100%,calc(var(--ratio) * clamp(248px,calc(100vh - 385px),550px)),calc(var(--cols) * 70px));
+  position:relative;
+  width:min(100%,calc(var(--ratio) * clamp(248px,calc(100vh - 385px),550px)),calc(var(--cols) * var(--limit,70px)));
   aspect-ratio:var(--ratio);display:grid;grid-template-columns:repeat(var(--cols),1fr);
   grid-template-rows:repeat(var(--rows),1fr);touch-action:none;user-select:none;
 }
+#foldGrid>svg,.fold-cell svg {position:absolute;inset:0;width:100%;height:100%;pointer-events:none}
+#foldGrid>svg {z-index:1}
+#foldGrid line {stroke:#60a5fa;stroke-width:2;stroke-dasharray:5 4;vector-effect:non-scaling-stroke}
+#foldTransfer.paper {display:none}
+.fold-card:has(#foldSymbols:not(.hidden)) #foldGrid {--limit:110px}
+.fold-card:has(#foldSymbols:not(.hidden)) .fold-cell {color:#1a2435}
+.fold-card:has(#foldSymbols:not(.hidden)) .fold-cell[data-value="1"] {color:#fff}
+.fold-cell:has(svg) span {top:3%;left:4%;background:#ffffffed;color:#334155;border-radius:3px;padding:0 2px;font-size:clamp(8px,13cqw,12px)}
+#foldSymbols {display:grid;grid-template-columns:repeat(5,minmax(0,1fr)) 1.7fr 1.3fr;gap:4px;margin-top:6px}
+#foldSymbols button {
+  padding:0;min-width:0;min-height:33px;cursor:pointer;color:var(--text);
+  border-radius:6px;border:1px solid var(--border-strong);background:white;font-size:12px;white-space:nowrap
+}
+#foldSymbols button[aria-pressed="true"],#foldSymbols button:hover {color:var(--accent);background:#eff6ff;border-color:var(--accent)}
+#foldSymbols svg {width:23px;height:23px;display:block;margin:auto}
 .fold-face {position:relative;display:grid;min-width:0;min-height:0}
 .fold-face::after {content:"";pointer-events:none;position:absolute;inset:0;outline:2px solid #334155;outline-offset:-1px}
 .fold-cell {
@@ -1423,9 +1441,47 @@ body.learning :is(#netToFold,#foldTransfer,.fold-advanced,.fold-sizes) {display:
 #foldTransfer {background:#fff;padding:6px 14px 14px;font-size:12px;color:var(--text-secondary)}
 #foldConflict {margin-top:8px;padding:9px;color:#9f1239;font-size:12px;background:var(--rose-soft);border-radius:7px}
 #netToFold {margin-top:10px}
+.fold-player {background:white;border-top:1px solid var(--border);padding:10px 16px 5px;flex:none}
+.player-head,.player-track {display:flex;align-items:center;gap:10px;font-size:14px}
+.player-head output {font-variant-numeric:tabular-nums;color:var(--accent);font-weight:700}
+#foldPlay {margin-left:auto;width:95px;min-height:32px;color:white;background:var(--accent);border:0}
+#foldPlay:hover {background:#164cb2}
+.player-track button {padding:6px 0;min-height:36px;font-size:13px}
+#foldProgress {
+  flex:1;min-width:0;cursor:pointer;appearance:none;height:32px;
+  background:linear-gradient(to right,var(--accent) var(--progress),#dce4ef var(--progress)) center/100% 5px no-repeat;
+  accent-color:var(--accent);touch-action:pan-y
+}
+#foldProgress::-webkit-slider-thumb {
+  appearance:none;height:18px;width:18px;border-radius:50%;border:2px solid white;
+  background:var(--accent);box-shadow:0 0 0 1px #2164c3,0 2px 5px #1b57af44
+}
+body[data-mode="fold"] .inspector-strip {min-height:54px;padding:8px 15px;font-size:13px;color:var(--text-secondary)}
+@media(min-width:961px) {
+  body[data-mode="fold"] .viewport-center {overflow-y:auto}
+  body[data-mode="fold"] .canvas-stage {min-height:240px}
+}
 @media(max-width:960px) {
   #foldThumbs {grid-template-columns:repeat(auto-fit,minmax(70px,1fr))}
   #foldThumbs .net-thumb-btn {min-width:0}
   .fold-paper {min-height:160px}
   body[data-mode="fold"] .viewport-center {scroll-margin-top:105px}
+  body[data-mode="fold"] .canvas-stage {min-height:clamp(240px,45dvh,360px)}
+}
+/* Keep the paper and the moving model together in a tablet or side panel. */
+@media(min-width:680px) and (max-width:960px) {
+  body[data-mode="fold"] .workbench {grid-template-columns:repeat(2,minmax(0,1fr))}
+  body[data-mode="fold"] .panel-left {grid-column:1/-1;border-right:0;padding-bottom:0}
+  .panel-left [data-mode-panel="fold"] {display:grid;grid-template-columns:minmax(240px,.8fr) minmax(0,1.35fr);align-items:start}
+  body[data-mode="fold"] .workbench .card {padding:10px}
+  body[data-mode="fold"] .viewport-center {margin-top:10px;align-self:start;position:sticky;top:0}
+  body[data-mode="fold"].learning .viewport-center {top:100px}
+  body[data-mode="fold"] .canvas-stage {min-height:clamp(240px,40dvh,330px)}
+  body[data-mode="fold"] .camera-snaps {gap:2px}
+  body[data-mode="fold"] .camera-snaps button {padding:3px 7px}
+  #foldThumbs .net-thumb-btn {padding:3px 1px;gap:2px}
+  #foldThumbs .net-thumb-btn svg {height:24px}
+  #foldThumbs .net-thumb-btn span {font-size:10px}
+  #foldSizeHelp {font-size:11px}
+  #foldTransfer {padding:5px 12px 12px;gap:6px}
 }

@@ -18,7 +18,8 @@
     fold: [
       ['#foldThumbs', '选一张不同的展开图。蓝色标出基准面。', 'fold-layout', '排法选好了。现在可以按题目给六个面上色。'],
       ['#foldGrid', '点展开图上的一个白格，把它涂黑。', 'fold-paint', '这一格属于一个面。同一角块的其他面可以单独涂色。'],
-      ['#foldGenerate', '点「生成立体图」，从有图案的一侧观察。', 'fold-generate', '拖动立体图可以看背面。试试顶部的六个方向按钮。'],
+      ['#foldGenerate', '点「生成立体图」，看六个面沿蓝色虚线折起。', 'fold-generate', '注意连在侧面的那一片。侧面转动时，它也跟着移动。'],
+      ['#foldPlayer', '拖动折叠进度条，停在一半看看。', 'fold-scrub', '可以往回拖，也能暂停后旋转模型，换个方向看折痕。'],
       ['.canvas-stage', '点立体图上的一个小格，看展开图上哪一格亮起。', 'fold-locate', '蓝框标出同一格。整块都是一种颜色的题，也可以开启「同块联涂」。']
     ],
     unfold: [
@@ -36,7 +37,7 @@
     return {
       version:1, mode:state.mode, model:state.buildModel.toJSON(),
       gray:state.grayEnabled, currentLayer:state.currentLayer, all:state.showAllSixViews,
-      fold:state.fold && {...state.fold, colors:{...state.fold.colors}},
+      fold:state.fold && global.SpatialFold.restore(state.fold),
       foldLinked:state.foldUI?.linked, foldLabels:state.foldUI?.labels,
       unfold:{presetId, baseFaceId, baseRotSteps, globalRotSteps, showCreases, showFaceLabels, showEdgePairs, showCornerIds},
       question:{

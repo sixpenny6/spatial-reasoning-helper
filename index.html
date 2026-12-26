@@ -223,11 +223,13 @@
               <span class="dim-badge" id="foldSize"></span>
             </div>
             <div class="fold-sizes">
+              <button class="pill-btn" data-fold-size="1,1,1">纸盒 · 每面一格</button>
               <button class="pill-btn" data-fold-size="2,2,2">2×2×2 正方体</button>
               <button class="pill-btn" data-fold-size="2,2,3">2×2×3 长方体</button>
               <button class="pill-btn" data-fold-size="2,3,2">2×3×2</button>
               <button class="pill-btn" data-fold-size="3,2,2">3×2×2</button>
             </div>
+            <p class="hint-micro" id="foldSizeHelp"></p>
             <details class="fold-advanced">
               <summary>自定义尺寸与朝向</summary>
               <form id="foldDims">
@@ -333,6 +335,19 @@
             <button id="btnClearHighlight" class="btn-xs">恢复正常视图</button>
           </div>
         </div>
+
+        <section class="fold-player hidden" data-mode-panel="fold" aria-label="折叠动画" id="foldPlayer">
+          <div class="player-head">
+            <strong>折叠过程</strong>
+            <output id="foldPercent" for="foldProgress" aria-live="off">100%</output>
+            <button id="foldPlay" class="btn-sm">播放折叠</button>
+          </div>
+          <div class="player-track">
+            <button class="link-btn" id="foldFlat" title="跳到完全展开">展平</button>
+            <input type="range" min="0" max="100" step="1" value="100" id="foldProgress" aria-label="折叠进度">
+            <button class="link-btn" id="foldClosed" title="跳到折叠完成">折好</button>
+          </div>
+        </section>
 
         <!-- Bottom Inspector Strip (Ray order / Voxel visibility / Unfold link) -->
         <div class="inspector-strip" id="inspectorStrip">
@@ -450,10 +465,19 @@
               <button class="brush-btn" data-fold-brush="2"><span class="swatch-dot white"></span>白</button>
               <button class="brush-btn gray-only hidden" data-fold-brush="3"><span class="swatch-dot gray"></span>灰</button>
             </div>
+            <div id="foldSymbols" class="hidden" role="group" aria-label="纸盒图案">
+              <button data-symbol="arrow" aria-label="箭头" title="箭头"></button>
+              <button data-symbol="triangle" aria-label="三角形" title="三角形"></button>
+              <button data-symbol="half" aria-label="半面阴影" title="半面阴影"></button>
+              <button data-symbol="circle" aria-label="圆形" title="圆形"></button>
+              <button data-symbol="square" aria-label="方框" title="方框"></button>
+              <button id="foldTurn" title="顺时针转动图案画笔 90°" aria-label="旋转图案画笔">转向 ↻</button>
+              <button data-symbol="erase" title="擦除图案，保留底色">擦图</button>
+            </div>
             <div class="fold-tools">
               <label class="mini-check"><input type="checkbox" id="foldLinked"> 同块联涂</label>
               <label class="mini-check"><input type="checkbox" id="foldLabels" checked> 面名</label>
-              <button class="btn-xs" id="foldRotate">旋转 90°</button>
+              <button class="btn-xs" id="foldRotate">转纸 90°</button>
             </div>
             <p class="hint-micro" id="foldHelp"></p>
             <div class="fold-paper">
@@ -541,6 +565,8 @@
   <script src="diagnostics.js"></script>
   <script src="unfold.js"></script>
   <script src="fold.js"></script>
+  <script src="fold-motion.js"></script>
+  <script src="fold-view.js"></script>
   <script src="fold-editor.js"></script>
   <script src="renderer3d.js"></script>
   <script src="library.js"></script>

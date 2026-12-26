@@ -88,6 +88,19 @@ test('不打开损坏的网格、锁定坐标或模型存档', () => {
   }
 });
 
+test('纸盒草稿独立保存每个面的图案和方向', () => {
+  const a = original();
+  a.mode = 'fold';
+  a.fold = {...global.SpatialFold.create(1,1,1), symbols:{B:{type:'triangle',turn:1}}};
+  const saved = pack(a);
+  a.fold.symbols.B.turn = 3;
+  const b = workspace();
+  restore(b,saved);
+  assert.deepEqual(b.fold.symbols.B, {type:'triangle',turn:1});
+  b.fold.symbols.B.type = 'half';
+  assert.equal(saved.fold.symbols.B.type,'triangle');
+});
+
 test('独立面折叠图与手搭和反推草稿共存，复原后仍能换排法', () => {
   const a = original();
   a.mode = 'fold';

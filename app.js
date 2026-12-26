@@ -198,6 +198,11 @@
     $('#zoomIn').disabled = factor >= 2;
   }
   function setCamera(cam) {
+    if (state.mode === 'fold') {
+      foldEditor.pause();
+      // A side view of flat paper would be a single line.
+      if (state.foldUI.result && state.foldUI.progress === 0 && cam !== 'iso') foldEditor.seek(1);
+    }
     $$('#cameraSnaps .cam-btn').forEach(b => b.classList.toggle('active', b.dataset.cam === cam));
     if (cam === 'iso') viewport.setZoom(1);
     viewport.snapTo(cam);
@@ -294,6 +299,8 @@
   function syncViewportHighlights() {
     renderStageHelp();
     const opts = {
+      foldNet: state.mode === 'fold' ? state.foldUI.result.net : null,
+      foldProgress: state.mode === 'fold' ? state.foldUI.progress : 1,
       faceColors: state.mode === 'fold' ? state.fold.colors : null,
       selectedFaceKey: state.mode === 'fold' ? state.foldUI.selected : null,
       selectedVoxel: state.selectedVoxel,
@@ -462,6 +469,7 @@
   function switchMode(mode) {
     const changed = mode !== state.mode;
     if (tour && mode !== tour.mode) return;
+    foldEditor.pause();
     if (changed && state.mode === 'solve' && state.solve.cancelFn) cancelSearch();
     if (changed && (['solve','fold'].includes(state.mode) || ['solve','fold'].includes(mode))) state.selectedVoxel = null;
     state.mode = mode;
@@ -1733,10 +1741,12 @@
       renderInspector();
       if (save) saveDraft();
     },
-    showCorner(x,y,z) {
-      $$('.cam-btn').forEach(btn => btn.classList.remove('active'));
+    showFrame(net,t,corner) {
+      if (viewport.options.activePresetView) $$('.cam-btn').forEach(btn => btn.classList.remove('active'));
+      viewport.setFoldProgress(net,t,corner);
+    },
+    focusPreview() {
       viewport.setZoom(1);
-      viewport.snapToCorner(x,y,z);
       $('.viewport-center').scrollIntoView({block:'nearest'});
     },
     copyModel(model) {
@@ -1753,6 +1763,9 @@
       showToast('已复制，原展开图仍保留。可撤销恢复旧模型。');
     }
   });
+  $('#canvas3d').addEventListener('pointerdown',foldEditor.pause);
+  $('#btnGuide').addEventListener('click',foldEditor.pause);
+  $('#btnLibrary').addEventListener('click',foldEditor.pause);
 
   function openFold(fold) {
     backupCurrent();
@@ -1760,7 +1773,7 @@
     activeExample = false;
     if (state.mode !== 'fold') switchMode('fold');
     foldEditor.replace(fold);
-    $('#foldGenerate').click();
+    foldEditor.generate(false);
   }
 
   function editCurrentNet() {
@@ -1784,6 +1797,7 @@
   }
 
   function activate(next) {
+    foldEditor.pause();
     cancelSearch();
     const before = initializing;
     initializing = true;
@@ -2045,6 +2059,10 @@
       if (event === 'fold-layout') $('#foldThumbs .net-thumb-btn:not(.active)').click();
       if (event === 'fold-paint') $('#foldGrid [data-face-key^="F:"]').click();
       if (event === 'fold-generate') $('#foldGenerate').click();
+      if (event === 'fold-scrub') {
+        $('#foldProgress').value = 50;
+        $('#foldProgress').dispatchEvent(new Event('input'));
+      }
       if (event === 'fold-locate') {
         const cell = state.foldUI.result.net.allCells.find(c => c.val === CELL.BLACK);
         const key = cell?.faceKey || state.foldUI.result.net.allCells[0].faceKey;

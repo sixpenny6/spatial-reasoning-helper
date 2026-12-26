@@ -192,6 +192,27 @@ test('折叠图 JSON 可跨浏览器恢复排法、朝向和面格，普通模�
   assert.equal(receiver.el('libraryDialog').open, false);
 });
 
+test('保存纸盒与导出 JSON 都会保留底色和图案方向', async () => {
+  const storage = new Map();
+  const fold = {...SpatialFold.create(1,1,1), baseFaceId:'L', globalRotSteps:2,
+    colors:{'B:0,0,0':CELL.BLACK}, symbols:{B:{type:'arrow',turn:3},U:{type:'half',turn:0}}};
+  const author = fixture(storage, fold);
+  author.el('btnLibrary').click();
+  author.el('saveModel').click();
+  author.el('exportModel').click();
+  const receiver = fixture(storage);
+  receiver.el('btnLibrary').click();
+  receiver.actions()[0].click();
+  receiver.el('btnLibrary').click();
+  await receiver.importText(await author.downloads[0].text());
+  assert.deepEqual(receiver.openedFolds, [fold, fold]);
+  receiver.el('btnLibrary').click();
+  await receiver.importText(JSON.stringify({type:'fold', version:1,
+    fold:{...fold, symbols:{F:{type:'triangle',turn:4}}}}));
+  assert.equal(receiver.openedFolds.length, 2);
+  assert.match(receiver.el('saveNotice').textContent, /无效/);
+});
+
 test('错误的折叠图不降级成普通模型，损坏的存档列表不会被覆盖', async () => {
   const store = new Map();
   const { model, el, importText, opened, openedFolds } = fixture(store);

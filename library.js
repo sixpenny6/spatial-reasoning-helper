@@ -174,7 +174,7 @@
       const m = currentSnapshot();
       download.disabled = save.disabled = !m;
       name.placeholder = m ? defaultName(m) : '请先搭建或选中一个模型';
-      note.textContent = m?.fold ? '保存折叠图会保留尺寸、展开排法、朝向和每个面的涂色。' : defaultNote;
+      note.textContent = m?.fold ? '保存折叠图会保留尺寸、展开排法、朝向、各面颜色和纸盒图案。' : defaultNote;
       notice.textContent = m ? '' : '当前没有可保存的模型，可以打开已有存档或模型文件。';
       const backup = temporaryBackup || readDraft('backup');
       if (backup) {

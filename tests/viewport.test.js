@@ -3,9 +3,14 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 require('../core.js');
+require('../unfold.js');
+require('../fold.js');
+require('../fold-motion.js');
+require('../fold-view.js');
 require('../renderer3d.js');
 const { CELL, VoxelModel, VIEW_DEFS } = globalThis.SpatialCore;
 const { Viewport3D } = globalThis.SpatialRenderer3D;
+const {create,build,stamp} = globalThis.SpatialFold;
 
 const quarterTurn = Math.PI / 2 / 0.0085;
 function assertBasis(actual, expected) {
@@ -61,6 +66,80 @@ function fixture() {
   };
   return { viewport, clicks, zooms, model, flush, pointer, drag, wheel };
 }
+
+test('进度零时即使从侧面切入，所有基准面、转纸和基准面旋转都与涂色网格逐格对齐', () => {
+  const {viewport:v,flush} = fixture();
+  const fold = create(2,2,3);
+  fold.presetId = 'cuboid-stair';
+  v.snapTo('right');
+  flush();
+  for (const baseFaceId of globalThis.SpatialUnfold.FACE_ORDER) {
+    for (let baseRotSteps=0; baseRotSteps<4; baseRotSteps++) for (let globalRotSteps=0; globalRotSteps<4; globalRotSteps++) {
+      const {net} = build({...fold,baseFaceId,globalRotSteps,baseRotSteps});
+      v.setFoldProgress(net,0);
+      const root = net.faces[0];
+      assertBasis(v._getBasis(),{camPos:root.n,right:root.u,up:root.v.map(x => -x)});
+      assert.equal(v.hitPolys.length, net.totalCells);
+      const [a,b] = v.hitPolys[0].poly;
+      const pitch = b[0]-a[0];
+      for (const cell of net.allCells) {
+        const x = 200 + (cell.gx+.5-net.sheetW/2)*pitch;
+        const y = 200 + (cell.gy+.5-net.sheetH/2)*pitch;
+        assert.equal(v._pick(x,y).faceKey,cell.faceKey);
+      }
+    }
+  }
+});
+
+test('折叠可以来回拖动。半折时能点中面格，最后只显示朝向观察者的纸盒图案', () => {
+  const {viewport:v,drag} = fixture();
+  const paper = create(1,1,1);
+  for (const face of build(paper).net.faces) stamp(paper,face,'arrow',1);
+  const {net} = build(paper);
+  v.setFoldProgress(net,0,[1,-1,1]);
+  v.setFoldProgress(net,.5);
+  const middle = v.hitPolys;
+  const front = middle.find(h => h.faceId === 'front');
+  const centre = [0,1].map(i => front.poly.reduce((s,p) => s+p[i]/4,0));
+  assert.equal(v._pick(...centre).faceKey,'F:0,0,0');
+  v.setFoldProgress(net,1);
+  assert.deepEqual(v.hitPolys.map(h => h.faceId).sort(),['front','right','top']);
+  v.setFoldProgress(net,.5);
+  assert.deepEqual(v.hitPolys,middle);
+  drag(150,65);
+  const manual = v._getBasis();
+  v.setFoldProgress(net,.7);
+  assertBasis(v._getBasis(), manual);
+  v.setFoldProgress(net,0);
+  assert.equal(v.hitPolys.length,6);
+  v.setOptions({foldNet:null,foldProgress:1});
+  assert.equal(v._pick(200,200).faceId,'front');
+});
+
+test('播放各类展开图时，正交与透视下画面均包含全部面，遮挡时拾取最近的外表面', () => {
+  const {viewport:v} = fixture();
+  for (const dims of [[1,1,1],[2,2,2],[2,2,3],[1,5,3]]) {
+    for (const {id:presetId} of globalThis.SpatialUnfold.getPresetsForModel(...dims)) {
+      const {net} = build({...create(...dims),presetId});
+      for (const perspective of [true,false]) {
+        v.setOptions({perspective});
+        v.setFoldProgress(net,0,[1,-1,1]);
+        for (const t of [.04,.4,.66,.93,.999,1]) {
+          v.setFoldProgress(net,t);
+          assert.ok(v.hitPolys.length);
+          for (const hit of v.hitPolys) for (const [x,y,z] of hit.poly) {
+            assert.ok(x>=0 && x<=400 && y>=0 && y<=400 && Number.isFinite(z));
+          }
+          if (t < .99) continue;
+          for (const hit of v.hitPolys.filter(h => ['front','right','top'].includes(h.faceId))) {
+            const center = [0,1].map(i => hit.poly.reduce((s,p) => s+p[i]/4,0));
+            assert.equal(v._pick(...center).faceKey,hit.faceKey);
+          }
+        }
+      }
+    }
+  }
+});
 
 test('按住向上、下、左、右各转两圈，每过 90° 都保持正确朝向', () => {
   const {viewport:v, pointer, clicks, flush} = fixture();

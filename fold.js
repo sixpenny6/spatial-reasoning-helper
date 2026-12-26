@@ -3,6 +3,40 @@
   'use strict';
   const { CELL, VoxelModel } = global.SpatialCore;
   const { FACE_ORDER, FACE_BASES, getPresetsForModel, buildNet, orientationTransform } = global.SpatialUnfold;
+  const SYMBOL_TYPES = ['arrow', 'triangle', 'circle', 'square', 'half'];
+
+  function isPaperBox({w, d, h}) {
+    return w === 1 && d === 1 && h === 1;
+  }
+
+  function validSymbol(type, turn) {
+    return SYMBOL_TYPES.includes(type) && Number.isInteger(turn) && turn >= 0 && turn < 4;
+  }
+
+  // 面本身的“右”在纸上指向右、下、左、上，分别对应顺时针 0、1、2、3 个直角。
+  function sheetTurn({faceId, u, v}) {
+    const right = FACE_BASES[faceId].u;
+    return [u, v, u.map(x => -x), v.map(x => -x)]
+      .findIndex(dir => dir.every((x,i) => x === right[i]));
+  }
+
+  // 用户按纸面方向盖章，草稿按立体面方向记录。写入时保留撤销栈中的旧对象。
+  function stamp(fold, face, type, turn = 0) {
+    if (!isPaperBox(fold) || !FACE_ORDER.includes(face?.faceId)) return false;
+    const id = face.faceId;
+    const prev = fold.symbols?.[id];
+    if (type === null) {
+      if (!prev) return false;
+      fold.symbols = {...fold.symbols};
+      delete fold.symbols[id];
+    } else {
+      if (!validSymbol(type, turn)) return false;
+      const storedTurn = (turn - sheetTurn(face) + 4) % 4;
+      if (prev?.type === type && prev.turn === storedTurn) return false;
+      fold.symbols = {...fold.symbols, [id]:{type, turn:storedTurn}};
+    }
+    return true;
+  }
 
   function validSize(w, d, h) {
     return [w, d, h].every(v => Number.isInteger(v) && v >= 1 && v <= 5);
@@ -44,6 +78,15 @@
           ![CELL.BLACK, CELL.GRAY].includes(val)) throw Error('折叠草图的面格或颜色不正确');
       fold.colors[key] = val;
     }
+    if (data.symbols !== undefined) {
+      if (!isRecord(data.symbols)) throw Error('纸盒图案格式不正确');
+      fold.symbols = {};
+      for (const [id, symbol] of Object.entries(data.symbols)) {
+        if (!isPaperBox(fold) || !FACE_ORDER.includes(id) || !isRecord(symbol) ||
+            !validSymbol(symbol.type, symbol.turn)) throw Error('纸盒图案或朝向不正确');
+        fold.symbols[id] = {type:symbol.type, turn:symbol.turn};
+      }
+    }
     return fold;
   }
 
@@ -52,6 +95,12 @@
     const model = new VoxelModel(w, d, h);
     model.fill(CELL.WHITE);
     const net = buildNet(model, presetId, baseFaceId, globalRotSteps, baseRotSteps);
+    if (isPaperBox(fold) && fold.symbols) {
+      for (const face of net.faces) {
+        const symbol = fold.symbols[face.faceId];
+        if (symbol) face.symbol = {type:symbol.type, turn:(symbol.turn + sheetTurn(face)) % 4};
+      }
+    }
     const conflicts = new Set();
     for (const [key, cells] of net.voxelToCells) {
       for (const cell of cells) {
@@ -101,5 +150,5 @@
     return {...fold, w, d, h, colors};
   }
 
-  global.SpatialFold = { create, restore, build, paint, reorient };
+  global.SpatialFold = { create, restore, build, paint, stamp, reorient, isPaperBox };
 })(typeof window !== 'undefined' ? window : globalThis);
