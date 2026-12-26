@@ -12,7 +12,7 @@
 (function (global) {
   'use strict';
 
-  const { CELL } = global.SpatialCore;
+  const { CELL, VIEW_DEFS } = global.SpatialCore;
 
   // Standard camera presets (azimuth around Z, elevation from XY plane)
   // Using viewer at -Y looking +Y as FRONT (yaw = 0, pitch = 0)
@@ -111,6 +111,8 @@
         sliceLayer: -1, // -1 = show all layers, otherwise 0..h-1
         highlightOnlyLayer: false,
         selectedVoxel: null,   // "x,y,z"
+        faceColors: null,      // Optional outer surface colors, e.g. { 'F:0,0,1': CELL.BLACK }
+        selectedFaceKey: null, // One square of the folded net
         rayHighlight: null,    // { firstKey, occludedKeys:Set, ordered:[{key,order,status,val}] }
         diffKeys: null,        // Set of "x,y,z"
         hintHighlight: null,   // { type: 'layer-top'|'lower-layers'|'columns', cells:Set }
@@ -180,6 +182,16 @@
       const p = CAMERA_PRESETS[presetId] || CAMERA_PRESETS.iso;
       this.options.activePresetView = presetId;
       this.targetOrientation = presetOrientation(p);
+      this._startAnim();
+    }
+
+    snapToCorner(xSign, ySign, zSign) {
+      // Equal view weights for all three faces of the chosen corner.
+      this.options.activePresetView = null;
+      this.targetOrientation = presetOrientation({
+        yaw: Math.atan2(xSign, -ySign),
+        pitch: Math.atan2(zSign, Math.SQRT2),
+      });
       this._startAnim();
     }
 
@@ -465,6 +477,7 @@
       const rayH = this.options.rayHighlight;
       const hintH = this.options.hintHighlight;
       const sliceLayer = this.options.sliceLayer;
+      const { faceColors, selectedFaceKey } = this.options;
 
       for (let z = 0; z < h; z++) {
         if (this.options.highlightOnlyLayer && sliceLayer >= 0 && z > sliceLayer) continue;
@@ -538,7 +551,7 @@
         let outlineColor = null;
         let outlineWidth = 1.1;
 
-        const isSelected = this.options.selectedVoxel === key;
+        const isSelected = !selectedFaceKey && this.options.selectedVoxel === key;
         const isHovered = this.hoverHit && this.hoverHit.key === key;
         const isDiff = this.options.diffKeys && this.options.diffKeys.has(key);
 
@@ -585,7 +598,7 @@
         if (isSelected) {
           outlineColor = '#2563eb';
           outlineWidth = 2.9;
-        } else if (isHovered && !isSelected) {
+        } else if (isHovered && !faceColors && !selectedFaceKey) {
           outlineColor = outlineColor || '#3b82f6';
           outlineWidth = Math.max(outlineWidth, 2.0);
         }
@@ -631,12 +644,28 @@
           continue;
         }
 
-        const palette = FACE_PALETTE[val] || FACE_PALETTE[CELL.WHITE];
         ctx.save();
         ctx.globalAlpha = alpha;
 
         for (let fi = 0; fi < visibleFaces.length; fi++) {
           const f = visibleFaces[fi];
+          // A corner can carry three independent colors. Never paint an internal face.
+          const [nx, ny, nz] = f.normal;
+          const outer = !m.inBounds(x + nx, y + ny, z + nz);
+          if (faceColors) {
+            if (!outer && m.get(x + nx, y + ny, z + nz) !== CELL.EMPTY) continue;
+            // With perspective the eye is at camPos / persp relative to the model
+            // center. Cull back-facing side strips that would cover a painted edge.
+            const facing = nx * camPos[0] + ny * camPos[1] + nz * camPos[2];
+            const offset = nx * (x + .5 - ox) + ny * (y + .5 - oy) + nz * (z + .5 - oz) + .5;
+            if (facing <= persp * offset + 1e-8) continue;
+          }
+          const face = VIEW_DEFS[f.id].face;
+          const faceKey = outer ? `${face}:${key}` : null;
+          const faceVal = (outer && faceColors) ? (faceColors[faceKey] ?? val) : val;
+          const palette = FACE_PALETTE[faceVal] || FACE_PALETTE[CELL.WHITE];
+          const selected = outer && selectedFaceKey === faceKey;
+          const hovered = isHovered && this.hoverHit.faceId === f.id;
           const poly = f.verts.map(v => project(x + v[0], y + v[1], z + v[2]));
 
           ctx.beginPath();
@@ -654,36 +683,26 @@
           ctx.fill();
 
           // Subtle unfold face tint if hovering/selecting face in unfold mode
-          if (this.options.unfoldFaceHighlight) {
-            const faceMap = { front: 'F', back: 'B', left: 'L', right: 'R', top: 'U', bottom: 'D' };
-            const isOuterFace =
-              (f.id === 'front' && y === 0) ||
-              (f.id === 'back' && y === d - 1) ||
-              (f.id === 'left' && x === 0) ||
-              (f.id === 'right' && x === w - 1) ||
-              (f.id === 'top' && z === h - 1) ||
-              (f.id === 'bottom' && z === 0);
-            if (isOuterFace && faceMap[f.id] === this.options.unfoldFaceHighlight) {
-              ctx.fillStyle = 'rgba(37, 99, 235, 0.22)';
-              ctx.fill();
-            }
+          if (outer && face === this.options.unfoldFaceHighlight) {
+            ctx.fillStyle = 'rgba(37, 99, 235, 0.22)';
+            ctx.fill();
           }
 
           // Edge stroke
-          ctx.strokeStyle = outlineColor || palette.stroke;
-          ctx.lineWidth = outlineColor ? outlineWidth : 1.0;
+          ctx.strokeStyle = selected ? '#2563eb' : outlineColor || palette.stroke;
+          ctx.lineWidth = selected ? 3 : outlineColor ? outlineWidth : 1.0;
           ctx.lineJoin = 'round';
           ctx.stroke();
 
           // Subtle hover face highlight
-          if (isHovered && this.hoverHit.faceId === f.id && !rayH) {
+          if (hovered && !rayH && !selected) {
             ctx.fillStyle = 'rgba(37, 99, 235, 0.14)';
             ctx.fill();
           }
 
           // Record hit polygon (skip faded background voxels during ray mode unless clicked)
           if (alpha > 0.2) {
-            newHits.push({ x, y, z, key, faceId: f.id, normal: f.normal, val, poly });
+            newHits.push({ x, y, z, key, faceId: f.id, faceKey, normal: f.normal, val: faceVal, poly });
           }
         }
 

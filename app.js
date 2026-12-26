@@ -38,10 +38,15 @@
   // Shared Application State
   // =========================================================
   function initialState() { return {
-    mode: 'build', // 'build' | 'solve' | 'unfold'
+    mode: 'build', // 'build' | 'solve' | 'unfold' | 'fold'
     grayEnabled: false,
     buildModel: new VoxelModel(3, 3, 3),
-    get model() { return this.mode === 'solve' ? this.solve.display : this.buildModel; },
+    fold: SpatialFold.create(),
+    foldUI: SpatialFoldEditor.initialUI(),
+    get model() {
+      if (this.mode === 'fold') return this.foldUI.result.model;
+      return this.mode === 'solve' ? this.solve.display : this.buildModel;
+    },
     set model(value) {
       if (this.mode === 'solve') this.solve.display = value;
       else this.buildModel = value;
@@ -178,6 +183,7 @@
       if (viewport.options.activePresetView === null) $$('.cam-btn').forEach(b => b.classList.remove('active'));
     },
     onClickEmpty: () => {
+      if (state.mode === 'fold') return foldEditor.select(null);
       if (state.activeRay || state.selectedVoxel || state.unfold.selectedVoxelKey) {
         clearHighlights();
       }
@@ -200,6 +206,11 @@
 
   function handleCanvasClick(hit) {
     const key = hit.key;
+    if (state.mode === 'fold') {
+      foldEditor.select(hit.faceKey);
+      if (hit.faceKey) signalLesson('fold-locate');
+      return;
+    }
     if (tour?.mode === 'build') {
       applyBuildCell(hit.x, hit.y, hit.z);
       refreshBuildUI();
@@ -283,6 +294,8 @@
   function syncViewportHighlights() {
     renderStageHelp();
     const opts = {
+      faceColors: state.mode === 'fold' ? state.fold.colors : null,
+      selectedFaceKey: state.mode === 'fold' ? state.foldUI.selected : null,
       selectedVoxel: state.selectedVoxel,
       rayHighlight: null,
       hintHighlight: null,
@@ -363,6 +376,10 @@
   // =========================================================
   function renderInspector() {
     const strip = $('#inspectorStrip');
+    if (state.mode === 'fold') {
+      strip.textContent = foldEditor.inspector();
+      return;
+    }
 
     // Ray inspection
     if (state.activeRay && state.mode === 'build') {
@@ -446,7 +463,7 @@
     const changed = mode !== state.mode;
     if (tour && mode !== tour.mode) return;
     if (changed && state.mode === 'solve' && state.solve.cancelFn) cancelSearch();
-    if (changed && (state.mode === 'solve' || mode === 'solve')) state.selectedVoxel = null;
+    if (changed && (['solve','fold'].includes(state.mode) || ['solve','fold'].includes(mode))) state.selectedVoxel = null;
     state.mode = mode;
     state.unfold.selectedVoxelKey = state.selectedVoxel;
     document.body.dataset.mode = mode;
@@ -471,6 +488,8 @@
     } else if (mode === 'unfold') {
       ensureValidUnfoldPreset();
       refreshUnfoldUI();
+    } else if (mode === 'fold') {
+      foldEditor.render();
     }
     syncViewportHighlights();
     renderInspector();
@@ -481,7 +500,16 @@
   // =========================================================
   // Gray Mode Toggle
   // =========================================================
+  function syncGrayUI() {
+    $('#btnGrayToggle').classList.toggle('active', state.grayEnabled);
+    $$('.gray-only').forEach(el => el.classList.toggle('hidden', !state.grayEnabled));
+  }
+
   function setGrayEnabled(enabled) {
+    if (!enabled && Object.values(state.fold.colors).includes(CELL.GRAY)) {
+      showToast('折成立体里还有灰格，请先用白色或黑色覆盖。');
+      return;
+    }
     if (!enabled && state.grayEnabled && (state.buildModel.counts().gray ||
       Object.values(state.solve.views).some(grid => grid.some(row => row.includes(CELL.GRAY))) ||
       state.solve.candidateGrid?.some(row => row.includes(CELL.GRAY)) ||
@@ -490,8 +518,7 @@
       return;
     }
     state.grayEnabled = enabled;
-    $('#btnGrayToggle').classList.toggle('active', enabled);
-    $$('.gray-only').forEach(el => el.classList.toggle('hidden', !enabled));
+    syncGrayUI();
     if (!enabled) {
       if (state.buildBrush === '3') state.buildBrush = 'cycle';
       if (state.solve.brush === '3') state.solve.brush = 'cycle';
@@ -503,6 +530,7 @@
     invalidateQuestion();
     if (state.mode === 'solve') refreshSolveUI();
     if (state.mode === 'unfold') renderUnfoldNet();
+    if (state.mode === 'fold') foldEditor.updateControls();
   }
 
   function updateBrushBars() {
@@ -1363,35 +1391,36 @@
 
   function renderNetThumbnails() {
     const m = state.model;
+    $('#unfoldLayoutCount').textContent = getPresetsForModel(m.w,m.d,m.h).length + ' 种';
+    drawThumbnails($('#netThumbGrid'),m,state.unfold,id => {
+      state.unfold.presetId = id;
+      signalLesson('layout');
+      renderNetThumbnails();
+      renderUnfoldNet();
+    });
+  }
+
+  function drawThumbnails(grid, m, options, onChoose) {
     const presets = getPresetsForModel(m.w, m.d, m.h);
-    $('#unfoldLayoutCount').textContent = `${presets.length} 种`;
-    const grid = $('#netThumbGrid');
     grid.innerHTML = '';
 
     for (const p of presets) {
       const btn = document.createElement('button');
-      btn.className = `net-thumb-btn ${p.id === state.unfold.presetId ? 'active' : ''}`;
-      // Build tiny SVG shape thumbnail
-      const maxX = Math.max(...p.cells.map(c => c[0]));
-      const maxY = Math.max(...p.cells.map(c => c[1]));
-      const cellS = 9;
-      const vw = (maxX + 1) * cellS + 4;
-      const vh = (maxY + 1) * cellS + 4;
-      const rects = p.cells.map(([cx, cy]) => {
-        const isRoot = cx === p.root[0] && cy === p.root[1];
-        return `<rect x="${2 + cx * cellS}" y="${2 + cy * cellS}" width="${cellS - 1}" height="${cellS - 1}" rx="1.2" fill="${isRoot ? '#2563eb' : '#cbd5e1'}" stroke="#64748b" stroke-width="0.6"/>`;
+      btn.className = `net-thumb-btn ${p.id === options.presetId ? 'active' : ''}`;
+      btn.setAttribute('aria-pressed',p.id === options.presetId);
+      const sheet = buildNet(m,p.id,options.baseFaceId,options.globalRotSteps,options.baseRotSteps);
+      const s = 36 / Math.max(sheet.sheetW,sheet.sheetH);
+      const vw = sheet.sheetW*s+4, vh = sheet.sheetH*s+4;
+      const rects = sheet.faces.map(face => {
+        const isRoot = face.faceId === options.baseFaceId;
+        return `<rect x="${2+face.x*s}" y="${2+face.y*s}" width="${face.cols*s-.7}" height="${face.rows*s-.7}" rx=".8" fill="${isRoot ? '#2563eb' : '#cbd5e1'}" stroke="#64748b" stroke-width="0.6"/>`;
       }).join('');
       btn.innerHTML = `
         <svg viewBox="0 0 ${vw} ${vh}" width="44" height="32">${rects}</svg>
         <span>${p.name}</span>
       `;
       btn.title = p.desc || p.name;
-      btn.addEventListener('click', () => {
-        state.unfold.presetId = p.id;
-        signalLesson('layout');
-        renderNetThumbnails();
-        renderUnfoldNet();
-      });
+      btn.addEventListener('click', () => onChoose(p.id));
       grid.appendChild(btn);
     }
   }
@@ -1695,6 +1724,57 @@
   }
 
   const workspace = window.SpatialWorkspace;
+  const foldEditor = SpatialFoldEditor.init({
+    getState: () => state,
+    thumbnails:drawThumbnails, showToast, signalLesson, setCamera,
+    enableGray() { state.grayEnabled = true; syncGrayUI(); },
+    refresh(save = true) {
+      syncViewportHighlights();
+      renderInspector();
+      if (save) saveDraft();
+    },
+    showCorner(x,y,z) {
+      $$('.cam-btn').forEach(btn => btn.classList.remove('active'));
+      viewport.setZoom(1);
+      viewport.snapToCorner(x,y,z);
+      $('.viewport-center').scrollIntoView({block:'nearest'});
+    },
+    copyModel(model) {
+      state.buildModel = model;
+      state.history.push(model);
+      state.buildBrush = 'inspect';
+      state.currentLayer = 0;
+      state.highlightOnlyLayer = false;
+      $('#btnToggleSliceMode').textContent = '高亮当前层';
+      updateBrushBars();
+      const {presetId,baseFaceId,baseRotSteps,globalRotSteps} = state.fold;
+      Object.assign(state.unfold,{presetId,baseFaceId,baseRotSteps,globalRotSteps});
+      switchMode('build');
+      showToast('已复制，原展开图仍保留。可撤销恢复旧模型。');
+    }
+  });
+
+  function openFold(fold) {
+    backupCurrent();
+    protectBackup = false;
+    activeExample = false;
+    if (state.mode !== 'fold') switchMode('fold');
+    foldEditor.replace(fold);
+    $('#foldGenerate').click();
+  }
+
+  function editCurrentNet() {
+    const {net,presetId,baseFaceId,baseRotSteps,globalRotSteps} = state.unfold;
+    const {w,d,h} = state.buildModel;
+    const colors = {};
+    for (const cell of net.allCells) {
+      if (cell.val === CELL.BLACK || cell.val === CELL.GRAY) colors[cell.faceId + ':' + cell.voxelKey] = cell.val;
+    }
+    switchMode('fold');
+    foldEditor.replace({w,d,h,presetId,baseFaceId,baseRotSteps,globalRotSteps,colors});
+    showToast(net.isComplete ? '已复制六面的图案，涂色不会修改原模型。' : '已把空位补成白格，原模型保留。');
+  }
+
   function saveDraft() {
     if (!initializing && !tour && !activeExample) library.saveDraft({...workspace.pack(state), protectBackup});
   }
@@ -1713,8 +1793,7 @@
     $('#structureOptions').open = false;
     $('#chkAllSixViews').checked = state.showAllSixViews;
     $('#btnToggleSliceMode').textContent = state.highlightOnlyLayer ? '显示全部层' : '高亮当前层';
-    $('#btnGrayToggle').classList.toggle('active', state.grayEnabled);
-    $$('.gray-only').forEach(el => el.classList.toggle('hidden', !state.grayEnabled));
+    syncGrayUI();
     updateBrushBars();
     $('#leftPanel').scrollTop = $('#rightPanel').scrollTop = 0;
     setCamera('iso');
@@ -1743,12 +1822,18 @@
     const next = initialState();
     next.buildModel = model;
     next.grayEnabled = model.counts().gray > 0;
+    keepFold(next);
     next.history.reset(model);
     next.buildBrush = 'inspect';
     activeExample = false;
     activate(next);
     saveDraft();
     showToast('已打开模型，当前为查看模式。');
+  }
+  function keepFold(next) {
+    next.fold = state.fold;
+    next.foldUI = state.foldUI;
+    if (Object.values(next.fold.colors).includes(CELL.GRAY)) next.grayEnabled = true;
   }
   function allowResize(model) {
     const loss = state.model.counts().total - model.counts().total;
@@ -1847,6 +1932,7 @@
       next.history.reset(next.model);
     }
     if (next.mode === 'unfold') next.selectedVoxel = next.unfold.selectedVoxelKey = '0,0,2';
+    if (!practice) keepFold(next);
     activate(next);
     if (practice) return;
     $('#presetSelect').value = p.id;
@@ -1905,6 +1991,11 @@
       next.buildModel = new VoxelModel(1,2,1);
       next.history.reset(next.model);
       activate(next);
+    } else if (mode === 'fold') {
+      const next = initialState();
+      next.history.reset(next.buildModel);
+      next.mode = 'fold';
+      activate(next);
     } else loadPreset(mode === 'solve' ? 'accept-2x2x1-unique' : 'guokao-2024-demo',true);
     tour.lastLayout = state.unfold.presetId;
     $('#saveStatus').textContent = '练习中 · 不影响草稿';
@@ -1950,6 +2041,16 @@
       state.activeRay = event === 'blocked' ? {viewId:'front',r:0,c:0} : null;
       refreshBuildUI();
       signalLesson(event);
+    } else if (tour.mode === 'fold') {
+      if (event === 'fold-layout') $('#foldThumbs .net-thumb-btn:not(.active)').click();
+      if (event === 'fold-paint') $('#foldGrid [data-face-key^="F:"]').click();
+      if (event === 'fold-generate') $('#foldGenerate').click();
+      if (event === 'fold-locate') {
+        const cell = state.foldUI.result.net.allCells.find(c => c.val === CELL.BLACK);
+        const key = cell?.faceKey || state.foldUI.result.net.allCells[0].faceKey;
+        if (state.foldUI.selected === key) state.foldUI.selected = null;
+        handleCanvasClick({faceKey:key});
+      }
     } else if (event === 'solved' || event === 'group') {
       if (event === 'group' && state.solve.selectedGroupIdx >= 0) enumCurrentGroupModels();
       else {
@@ -2023,11 +2124,13 @@
     };
     library.init({
       getModel: () => state.mode === 'solve' && !state.solve.hasPreview ? null : state.model,
-      openModel, restoreDraft
+      getFold: () => state.mode === 'fold' ? state.fold : null,
+      openModel, openFold, restoreDraft
     });
   }
 
   function editHistory(action) {
+    if (state.mode === 'fold') return foldEditor.history(action);
     const m = state.history[action]();
     if (!m) return;
     state.buildModel = m;
@@ -2321,6 +2424,7 @@
     $('#btnCopyToNet').onclick = () => copyPreview('unfold');
 
     // Unfold controls
+    $('#netToFold').onclick = editCurrentNet;
     $$('[data-unfold-dim]').forEach(btn => {
       btn.addEventListener('click', () => {
         const [w, d, h] = btn.dataset.unfoldDim.split(',').map(Number);
@@ -2331,6 +2435,7 @@
     $$('#baseFacePicker .pill-btn').forEach(btn => {
       btn.addEventListener('click', () => {
         state.unfold.baseFaceId = btn.dataset.baseFace;
+        renderNetThumbnails();
         $$('#baseFacePicker .pill-btn').forEach(b => b.classList.toggle('active', b === btn));
         renderUnfoldNet();
       });
@@ -2338,10 +2443,12 @@
 
     $('#btnRotateBase').addEventListener('click', () => {
       state.unfold.baseRotSteps = (state.unfold.baseRotSteps + 1) % 4;
+      renderNetThumbnails();
       renderUnfoldNet();
     });
     $('#btnRotateNet').addEventListener('click', () => {
       state.unfold.globalRotSteps = (state.unfold.globalRotSteps + 1) % 4;
+      renderNetThumbnails();
       signalLesson('rotate');
       renderUnfoldNet();
     });
@@ -2401,6 +2508,7 @@
   } else if (!draft || !restoreDraft(draft, true)) {
     activate(state);
   }
+  if (!activeExample && new URLSearchParams(window.location.search).get('mode') === 'fold') switchMode('fold');
   initializing = false;
   if (!activeExample) saveDraft();
 })();

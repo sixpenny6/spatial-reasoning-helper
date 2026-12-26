@@ -1366,3 +1366,66 @@ input[type=checkbox].conflict-target {accent-color:#c91432}
   .clue-diagram {gap:3px;padding:5px 7px 7px}
   .clue-square {width:18px}
 }
+
+/* 折成立体。按选排法、涂色、看模型的顺序排列，窄屏下依次向下。 */
+.mode-tab {white-space:nowrap}
+body[data-mode="fold"] .viewport-center {order:1}
+body[data-mode="fold"] .panel-right {border-left:0;border-right:1px solid var(--border)}
+body[data-mode="fold"] label:has(#chkEmptySlots),
+body.learning :is(#netToFold,#foldTransfer,.fold-advanced,.fold-sizes) {display:none}
+@media(min-width:961px) {
+  body[data-mode="fold"] .workbench {grid-template-columns:clamp(258px,22vw,340px) minmax(330px,1.06fr) minmax(320px,1fr)}
+}
+@media(min-width:961px) and (max-width:1050px) {
+  .mode-tab {padding-inline:7px;font-size:13px}
+  .preset-picker select {max-width:120px}
+  .topbar-actions {gap:4px}
+}
+@media(max-width:375px) {
+  header.topbar .mode-tab {font-size:12px;padding-inline:3px}
+}
+.fold-sizes {display:grid;grid-template-columns:1fr 1fr;gap:6px}
+.fold-advanced {margin-top:10px;color:var(--text-secondary);font-size:12px}
+.fold-advanced summary {cursor:pointer}
+#foldDims,.fold-base {display:flex;gap:6px;align-items:end;margin-top:9px;justify-content:space-between}
+#foldDims label {min-width:0;flex:1}
+#foldDims input,.fold-base select {border:1px solid var(--border-strong);border-radius:6px;background:white;padding:5px}
+#foldDims input {width:100%;display:block;margin-top:3px}
+.fold-tools,.fold-caption,#foldTransfer {display:flex;align-items:center;gap:10px;flex-wrap:wrap}
+.fold-tools {margin-top:10px}
+.fold-tools .btn-xs {margin-left:auto}
+#foldBrushes button {justify-content:center;min-height:34px}
+#foldBrushes button:first-child {flex:1.4}
+.fold-paper {
+  display:grid;place-items:center;background:#f2f6fb;border:1px solid var(--border);
+  border-radius:10px;overflow:auto;margin:12px 0 8px;padding:15px 10px;min-height:205px;
+}
+#foldGrid {
+  width:min(100%,calc(var(--ratio) * clamp(248px,calc(100vh - 385px),550px)),calc(var(--cols) * 70px));
+  aspect-ratio:var(--ratio);display:grid;grid-template-columns:repeat(var(--cols),1fr);
+  grid-template-rows:repeat(var(--rows),1fr);touch-action:none;user-select:none;
+}
+.fold-face {position:relative;display:grid;min-width:0;min-height:0}
+.fold-face::after {content:"";pointer-events:none;position:absolute;inset:0;outline:2px solid #334155;outline-offset:-1px}
+.fold-cell {
+  min-width:0;min-height:0;background:white;padding:0;border:none;position:relative;cursor:crosshair;
+  box-shadow:inset 0 0 0 .6px #94a3b8;color:#64748b;container-type:inline-size;
+}
+.fold-cell[data-value="1"] {background:#272d38;color:#f1f5f9}
+.fold-cell[data-value="3"] {background:#94a3b8;color:#0f172a}
+.fold-cell span {position:absolute;left:10%;top:5%;line-height:1.3;font-size:clamp(8px,28cqw,13px);font-weight:600;pointer-events:none}
+#foldGrid.no-labels .fold-cell span {display:none}
+.fold-cell.selected,.fold-cell:focus-visible,.fold-cell:hover {outline:3px solid var(--accent);outline-offset:-3px;z-index:1}
+.fold-cell.conflicting {outline:3px solid var(--rose);outline-offset:-4px}
+.fold-cell:focus-visible {outline-color:var(--amber)}
+.fold-caption {justify-content:space-between;color:var(--text-secondary);font-size:12px;min-height:26px}
+#foldGenerate {width:100%;font-size:14px;min-height:40px;margin-top:10px}
+#foldTransfer {background:#fff;padding:6px 14px 14px;font-size:12px;color:var(--text-secondary)}
+#foldConflict {margin-top:8px;padding:9px;color:#9f1239;font-size:12px;background:var(--rose-soft);border-radius:7px}
+#netToFold {margin-top:10px}
+@media(max-width:960px) {
+  #foldThumbs {grid-template-columns:repeat(auto-fit,minmax(70px,1fr))}
+  #foldThumbs .net-thumb-btn {min-width:0}
+  .fold-paper {min-height:160px}
+  body[data-mode="fold"] .viewport-center {scroll-margin-top:105px}
+}

@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 require('../core.js');
 require('../solver.js');
 require('../unfold.js');
+require('../fold.js');
 require('../workspace.js');
 const { VoxelModel, UndoHistory, CELL, VIEW_ORDER, VIEW_DEFS, makeGrid } = global.SpatialCore;
 const { loadQuestion, pack, restore } = global.SpatialWorkspace;
@@ -85,4 +86,35 @@ test('不打开损坏的网格、锁定坐标或模型存档', () => {
     corrupt(draft);
     assert.throws(() => restore(workspace(),draft));
   }
+});
+
+test('独立面折叠图与手搭和反推草稿共存，复原后仍能换排法', () => {
+  const a = original();
+  a.mode = 'fold';
+  a.fold = global.SpatialFold.create(2,2,3);
+  a.fold.presetId = 'cuboid-stair';
+  a.fold.globalRotSteps = 1;
+  a.fold.colors['F:0,0,2'] = CELL.BLACK;
+  a.fold.colors['U:0,0,2'] = CELL.GRAY;
+  a.foldUI = {linked:false,labels:false,undo:[1,2,3]};
+  const saved = pack(a);
+  a.fold.colors = {};
+  assert.equal(saved.foldUI,undefined);
+  const b = workspace();
+  b.foldUI = {};
+  restore(b,JSON.parse(JSON.stringify(saved)));
+  assert.equal(b.mode,'fold');
+  assert.equal(b.fold.presetId,'cuboid-stair');
+  assert.equal(b.fold.globalRotSteps,1);
+  assert.equal(b.foldUI.labels,false);
+  assert.equal(b.buildModel.counts().total,1);
+  assert.equal(b.solve.counts.total,25);
+  assert.equal(b.solve.views.front[0][0],CELL.WHITE);
+  b.fold.presetId = 'cuboid-cross';
+  const linked = global.SpatialFold.build(b.fold).net.voxelToCells.get('0,0,2');
+  assert.deepEqual(Object.fromEntries(linked.map(c=>[c.faceId,c.val])),{F:1,U:3,L:2});
+  b.fold.colors['U:0,0,2'] = CELL.BLACK;
+  assert.equal(saved.fold.colors['U:0,0,2'],CELL.GRAY);
+  saved.fold.colors['F:1,1,1'] = CELL.BLACK;
+  assert.throws(()=>restore(workspace(),saved));
 });

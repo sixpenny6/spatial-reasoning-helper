@@ -4,11 +4,13 @@ const assert = require('node:assert/strict');
 const vm = require('node:vm');
 const fs = require('node:fs');
 require('../core.js');
+require('../unfold.js');
+require('../fold.js');
 const { VoxelModel, CELL } = globalThis.SpatialCore;
 const source = fs.readFileSync(require.resolve('../library.js'), 'utf8');
 
-function fixture(storage = new Map()) {
-  const elements = {}, opened = [], restored = [], downloads = [];
+function fixture(storage = new Map(), fold = null) {
+  const elements = {}, opened = [], openedFolds = [], restored = [], downloads = [], links = [];
   const model = new VoxelModel(2, 2, 1, [0, 2, 2, 1]);
   const element = tag => ({
     children: [], value: '', textContent: '', handlers: {},
@@ -21,11 +23,16 @@ function fixture(storage = new Map()) {
     close() { this.open = false; },
   });
   const context = {
-    SpatialCore, Blob, setTimeout: fn => fn(),
+    // JSON.parse and SpatialFold.restore share the same realm in a browser.
+    SpatialCore, SpatialFold, JSON, Blob, setTimeout: fn => fn(),
     URL: { createObjectURL: blob => downloads.push(blob), revokeObjectURL() {} },
     document: {
       getElementById: id => elements[id] ??= element(),
-      createElement: element,
+      createElement(tag) {
+        const el = element(tag);
+        if (tag === 'a') links.push(el);
+        return el;
+      },
     },
     localStorage: {
       setItem: (key, val) => storage.set(key, val),
@@ -37,6 +44,8 @@ function fixture(storage = new Map()) {
   library.init({
     getModel: () => model,
     openModel: m => opened.push(m),
+    getFold: () => fold,
+    openFold: data => openedFolds.push(data),
     restoreDraft: data => restored.push(data),
   });
   const el = context.document.getElementById;
@@ -46,7 +55,7 @@ function fixture(storage = new Map()) {
     el('modelFile').files = [{ size, text: async () => input }];
     await el('modelFile').handlers.change();
   };
-  return { library, model, el, opened, restored, downloads, row, actions, importText };
+  return { library, model, el, opened, openedFolds, restored, downloads, links, row, actions, importText };
 }
 
 test('workbench draft and pre-example backup are independent across reloads', () => {
@@ -132,4 +141,76 @@ test('bad files do not replace the workbench or silently coerce cells', async ()
   assert.equal(el('libraryDialog').open, true);
   await importText('\uFEFF' + JSON.stringify(model));
   assert.equal(opened.length, 1);
+});
+
+function paintedNet() {
+  return {
+    ...SpatialFold.create(), baseRotSteps: 1, globalRotSteps: 3,
+    colors: { 'F:0,0,1': CELL.BLACK, 'U:0,0,1': CELL.GRAY },
+  };
+}
+
+test('折叠图与普通模型共用命名存档，能独立还原角块三面的不同颜色', () => {
+  const storage = new Map();
+  const legacy = fixture(storage);
+  legacy.el('btnLibrary').click();
+  legacy.el('saveModel').click();
+  const fold = paintedNet();
+  const author = fixture(storage, fold);
+  author.el('btnLibrary').click();
+  assert.match(author.el('storageNote').textContent, /折叠图/);
+  author.el('saveName').value = '一角三色';
+  author.el('saveModel').click();
+  fold.colors = {};
+  const reload = fixture(storage);
+  reload.el('btnLibrary').click();
+  assert.equal(reload.row().children[0].children[0].textContent, '一角三色');
+  assert.match(reload.row().children[0].children[1].textContent, /折叠图/);
+  reload.actions()[0].click();
+  assert.deepEqual(reload.openedFolds, [paintedNet()]);
+  assert.equal(reload.opened.length, 0);
+  reload.el('btnLibrary').click();
+  reload.actions(1)[0].click();
+  assert.equal(reload.opened[0].signature(), legacy.model.signature());
+});
+
+test('折叠图 JSON 可跨浏览器恢复排法、朝向和面格，普通模型仍按原格式导出', async () => {
+  const fail = () => { throw new Error('Storage blocked'); };
+  const fold = paintedNet();
+  const author = fixture({ get: fail, set: fail }, fold);
+  author.el('btnLibrary').click();
+  assert.equal(author.el('saveModel').disabled, true);
+  author.el('exportModel').click();
+  assert.match(author.links[0].download, /^立体模型-.*折叠图\.json$/);
+  const receiver = fixture();
+  receiver.el('btnLibrary').click();
+  receiver.el('exportModel').click();
+  assert.deepEqual(JSON.parse(await receiver.downloads[0].text()), receiver.model.toJSON());
+  await receiver.importText(await author.downloads[0].text());
+  assert.deepEqual(receiver.openedFolds, [fold]);
+  assert.equal(receiver.opened.length, 0);
+  assert.equal(receiver.el('libraryDialog').open, false);
+});
+
+test('错误的折叠图不降级成普通模型，损坏的存档列表不会被覆盖', async () => {
+  const store = new Map();
+  const { model, el, importText, opened, openedFolds } = fixture(store);
+  const good = { type: 'fold', version: 1, fold: paintedNet() };
+  el('btnLibrary').click();
+  for (const update of [
+    { ...model.toJSON() }, { type: 'other' }, { version: 2 },
+    { fold: null }, { fold: { ...paintedNet(), presetId: 'unknown' } },
+    { fold: { ...paintedNet(), colors: { 'F:0,1,1': 1 } } },
+    { fold: { ...paintedNet(), colors: { 'U:0,0,1': 4 } } },
+  ]) {
+    await importText(JSON.stringify({ ...good, ...update }));
+    assert.match(el('saveNotice').textContent, /无效/);
+  }
+  assert.deepEqual(opened, []);
+  assert.deepEqual(openedFolds, []);
+  const invalid = JSON.stringify([{ id: 1, name: 'bad', model: { ...good, fold: null } }]);
+  store.set('spatial-helper.v1.models', invalid);
+  el('saveModel').click();
+  assert.equal(store.get('spatial-helper.v1.models'), invalid);
+  assert.match(el('saveNotice').textContent, /未能写入/);
 });

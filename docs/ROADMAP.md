@@ -21,7 +21,7 @@
 
 | 科目 | 首个可独立交付的练习 | 后续题型 | 建议目录 |
 | --- | --- | --- | --- |
-| 判断推理 · 立体图形 | **已上线**，手动搭建、视图反推、六面展开 | 补充遮挡、视图和展开练习 | 当前在根目录，计划迁入 `modules/spatial/` |
+| 判断推理 · 立体图形 | **已上线**，手动搭建、视图反推、六面展开、[折成立体](https://sixpenny6.github.io/spatial-reasoning-helper/?mode=fold) | 补充遮挡、视图和展开练习 | 当前在根目录，计划迁入 `modules/spatial/` |
 | 数量关系 | 相遇和追及 | 工程问题、排列组合、概率问题 | `modules/quantitative/` |
 | 言语理解与表达 | 主旨概括 | 逻辑填空、语句排序、成语辨析 | `modules/verbal/` |
 | 资料分析 | 增长量与增长率 | 基期与现期、比重、平均数、速算 | `modules/data-analysis/` |
@@ -92,7 +92,7 @@ AGENTS.md                AI 编程协作约定
 
 ### 维护者迁移前的核对清单
 
-- [ ] 保留站点根地址。处理旧的 `index.html?preset=…` 入口，核对 [新手指南](https://sixpenny6.github.io/spatial-reasoning-helper/新手指南.html) 中的六个练习链接，确保参数传到立体图形模块，预览例题不覆盖原草稿。
+- [ ] 保留站点根地址。处理旧的 `index.html?preset=…` 和 `?mode=fold` 入口，核对 [新手指南](https://sixpenny6.github.io/spatial-reasoning-helper/新手指南.html) 中的练习链接，确保参数传到立体图形模块，预览例题不覆盖原草稿。
 - [ ] 先备份一份模型。保留旧版 `spatial-helper.v1.` 存储键和模型 JSON 导入能力，分别检查在线草稿、浏览器存档及本地模型文件。更换本地文件路径前提示用户先导出。
 - [ ] 同步调整脚本、样式、指南和测试的相对路径。保留 `.nojekyll`，用双击本地文件和 GitHub Pages 子路径分别验证。
 - [ ] 跑完自动化测试，手动复查搭建与旋转、反推无解提示、六面展开、新手引导和退出练习后的工作台恢复。

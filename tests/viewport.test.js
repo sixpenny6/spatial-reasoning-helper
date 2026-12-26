@@ -152,6 +152,99 @@ test('all six fixed views preserve zoom and select the nearest block on a scaled
   }
 });
 
+test('折成立体后，六个面左上角的涂色与点击坐标均和视图一致', () => {
+  const {viewport: v, flush} = fixture();
+  const model = new VoxelModel(2, 2, 3);
+  model.fill(CELL.WHITE);
+  v.setModel(model);
+  const faceColors = {};
+  for (const [view, def] of Object.entries(VIEW_DEFS)) {
+    const key = model.inspectRay(view, 0, 0).first.key;
+    faceColors[`${def.face}:${key}`] = CELL.BLACK;
+  }
+  v.setOptions({faceColors});
+  for (const [view, def] of Object.entries(VIEW_DEFS)) {
+    v.snapTo(view);
+    flush();
+    const {cols, rows} = def.size(model.w, model.d, model.h);
+    const unit = 400 * 0.45 / 3;
+    for (let r=0; r<rows; r++) for (let c=0; c<cols; c++) {
+      const hit = v._pick(200 + (c+.5-cols/2)*unit, 204 + (r+.5-rows/2)*unit);
+      const key = model.inspectRay(view, r, c).first.key;
+      assert.equal(hit.faceId, view);
+      assert.equal(hit.faceKey, `${def.face}:${key}`);
+      assert.equal(hit.val, r === 0 && c === 0 ? CELL.BLACK : CELL.WHITE);
+    }
+  }
+});
+
+test('八个角的立体视角展示对应三面，保留缩放并可复位', () => {
+  const {viewport: v, flush} = fixture();
+  const original = v._getBasis();
+  v.setZoom(1.3);
+  for (const x of [-1,1]) for (const y of [-1,1]) for (const z of [-1,1]) {
+    v.snapToCorner(x,y,z);
+    flush();
+    assert.equal(v.getZoom(), 1.3);
+    assert.equal(v.options.activePresetView, null);
+    const expected = new Set([x < 0 ? 'left' : 'right', y < 0 ? 'front' : 'back', z < 0 ? 'bottom' : 'top']);
+    assert.deepEqual(new Set(v.hitPolys.map(p => p.faceId)), expected);
+    const corner = [x,y,z].map(sign => sign < 0 ? 0 : 1).join(',');
+    const visible = v.hitPolys.filter(p => p.key === corner && p.faceKey);
+    assert.equal(visible.length, 3);
+    for (const polygon of visible) {
+      const [px,py] = [0,1].map(axis => polygon.poly.reduce((sum, point) => sum + point[axis]/4, 0));
+      assert.equal(v._pick(px,py).faceKey, polygon.faceKey);
+    }
+  }
+  v.snapTo('iso');
+  flush();
+  assertBasis(v._getBasis(), original);
+  assert.equal(v.options.activePresetView, 'iso');
+});
+
+test('透视下正对某个面时，侧面的颜色和拾取范围不会盖住边缘', () => {
+  const {viewport: v, flush} = fixture();
+  v.setOptions({faceColors:{'F:0,0,1':CELL.BLACK}, perspective:true});
+  for (const view of Object.keys(VIEW_DEFS)) {
+    v.snapTo(view);
+    flush();
+    assert.equal(v.hitPolys.length, 4);
+    assert.ok(v.hitPolys.every(hit => hit.faceId === view && hit.faceKey));
+  }
+});
+
+test('同一角块可三面异色，选中时仅描边一格，退出后恢复方块原色', () => {
+  const {viewport: v, model} = fixture();
+  model.fill(CELL.BLACK);
+  const faceColors = {'F:0,0,1': CELL.WHITE, 'L:0,0,1': CELL.GRAY};
+  const outlines = [];
+  v.ctx.stroke = () => {
+    if (v.ctx.strokeStyle === '#2563eb') outlines.push(v.ctx.fillStyle);
+  };
+  v.setOptions({faceColors, selectedFaceKey:'L:0,0,1', showDirectionMarkers:false});
+  assert.deepEqual(outlines, ['#74849a']); // Gray on the left face, blue stroke only.
+  const corner = () => Object.fromEntries(v.hitPolys.filter(hit => hit.key === '0,0,1')
+    .map(hit => [hit.faceId, hit.val]));
+  assert.deepEqual(corner(), {front:CELL.WHITE, left:CELL.GRAY, top:CELL.BLACK});
+  assert.equal(model.get(0,0,1), CELL.BLACK);
+  v.setOptions({faceColors:null, selectedFaceKey:null});
+  assert.deepEqual(corner(), {front:CELL.BLACK, left:CELL.BLACK, top:CELL.BLACK});
+  assert.equal(outlines.length, 1);
+});
+
+test('缺口中露出的内侧表面不会被套用展开图的外侧颜色', () => {
+  const {viewport: v, model, flush} = fixture();
+  model.set(0,0,1, CELL.EMPTY);
+  v.setOptions({faceColors:{'F:0,1,1': CELL.BLACK}});
+  v.snapTo('front');
+  flush();
+  const hit = v._pick(155,159);
+  assert.equal(hit.key, '0,1,1');
+  assert.equal(hit.faceKey, null);
+  assert.equal(hit.val, CELL.WHITE);
+});
+
 test('侧面、俯仰、倒置或斜角时，可见方块均跟随鼠标左右和上下移动', () => {
   const {viewport: v, drag, clicks, flush} = fixture();
   const model = new VoxelModel(3, 3, 3);

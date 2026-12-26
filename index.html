@@ -34,6 +34,9 @@
         <button class="mode-tab" data-mode="unfold" role="tab" aria-selected="false">
           六面展开
         </button>
+        <button class="mode-tab" data-mode="fold" role="tab" aria-selected="false">
+          折成立体
+        </button>
       </nav>
 
       <div class="topbar-actions">
@@ -213,6 +216,42 @@
           </div>
         </section>
 
+        <section class="panel-section hidden" data-mode-panel="fold">
+          <div class="card">
+            <div class="card-head">
+              <h2>1　选择模型</h2>
+              <span class="dim-badge" id="foldSize"></span>
+            </div>
+            <div class="fold-sizes">
+              <button class="pill-btn" data-fold-size="2,2,2">2×2×2 正方体</button>
+              <button class="pill-btn" data-fold-size="2,2,3">2×2×3 长方体</button>
+              <button class="pill-btn" data-fold-size="2,3,2">2×3×2</button>
+              <button class="pill-btn" data-fold-size="3,2,2">3×2×2</button>
+            </div>
+            <details class="fold-advanced">
+              <summary>自定义尺寸与朝向</summary>
+              <form id="foldDims">
+                <label>宽<input id="foldW" type="number" min="1" max="5" required></label>
+                <label>深<input id="foldD" type="number" min="1" max="5" required></label>
+                <label>高<input id="foldH" type="number" min="1" max="5" required></label>
+                <button class="btn-sm" type="submit">应用</button>
+              </form>
+              <div class="fold-base">
+                <label>基准面 <select id="foldBase"><option value="F">前</option><option value="B">后</option><option value="L">左</option><option value="R">右</option><option value="U">上</option><option value="D">下</option></select></label>
+                <button class="btn-sm" id="foldRotateBase">转基准面 90°</button>
+              </div>
+            </details>
+          </div>
+          <div class="card">
+            <div class="card-head">
+              <h2>2　选择展开排法</h2>
+              <span class="muted-mini" id="foldLayoutCount"></span>
+            </div>
+            <div id="foldThumbs" class="net-thumbs"></div>
+            <p class="hint-micro">蓝色是基准面。换排法会保留各面的图案。</p>
+          </div>
+        </section>
+
         <!-- Unfold Mode Left -->
         <section class="panel-section hidden" data-mode-panel="unfold">
           <div class="card">
@@ -300,6 +339,10 @@
           <div class="inspector-empty">
             点击任意视图格查看从近到远的遮挡关系，或点击三维方块查看它在各方向的可见性。
           </div>
+        </div>
+        <div id="foldTransfer" class="hidden" data-mode-panel="fold">
+          <button id="foldCopy" class="btn-sm">复制到手动搭建 →</button>
+          <span id="foldCopyHint">整块同色的模型可复制</span>
         </div>
       </section>
 
@@ -391,6 +434,40 @@
           </div>
         </section>
 
+        <section class="panel-section hidden" data-mode-panel="fold">
+          <div class="card fold-card">
+            <div class="card-head">
+              <h2>3　涂展开图</h2>
+              <div class="net-toolbar">
+                <button class="btn-xs" id="foldUndo" title="撤销上一步 (Ctrl+Z)">撤销</button>
+                <button class="btn-xs" id="foldRedo" title="重做 (Ctrl+Y)">重做</button>
+                <button class="btn-xs" id="foldClear">清空</button>
+              </div>
+            </div>
+            <div class="brush-bar" id="foldBrushes">
+              <button class="brush-btn" data-fold-brush="cycle">黑白切换</button>
+              <button class="brush-btn" data-fold-brush="1"><span class="swatch-dot black"></span>黑</button>
+              <button class="brush-btn" data-fold-brush="2"><span class="swatch-dot white"></span>白</button>
+              <button class="brush-btn gray-only hidden" data-fold-brush="3"><span class="swatch-dot gray"></span>灰</button>
+            </div>
+            <div class="fold-tools">
+              <label class="mini-check"><input type="checkbox" id="foldLinked"> 同块联涂</label>
+              <label class="mini-check"><input type="checkbox" id="foldLabels" checked> 面名</label>
+              <button class="btn-xs" id="foldRotate">旋转 90°</button>
+            </div>
+            <p class="hint-micro" id="foldHelp"></p>
+            <div class="fold-paper">
+              <div id="foldGrid" role="group" aria-label="可涂色的六面展开图"></div>
+            </div>
+            <div class="fold-caption">
+              <span id="foldStats"></span>
+              <button class="link-btn" id="foldLook" disabled>查看所选面</button>
+            </div>
+            <div class="hidden" id="foldConflict" role="status"></div>
+            <button class="btn-primary" id="foldGenerate">生成立体图</button>
+          </div>
+        </section>
+
         <!-- Unfold Mode Right -->
         <section class="panel-section hidden" data-mode-panel="unfold">
           <div id="unfoldWarning" class="warn-box hidden">
@@ -416,6 +493,7 @@
               <svg id="netSvg" xmlns="http://www.w3.org/2000/svg"></svg>
             </div>
             <div class="net-verify-bar" id="netVerifyBar"></div>
+            <button class="btn-sm btn-primary-soft" id="netToFold">在这张展开图上涂色 →</button>
           </div>
 
           <div class="card">
@@ -438,6 +516,7 @@
     <button class="lesson-choice" data-lesson="build"><b>01</b><span><strong>搭一排方块，看谁挡住了谁</strong><small>从空网格开始，学会放块和查看遮挡</small></span>›</button>
     <button class="lesson-choice" data-lesson="solve"><b>02</b><span><strong>看两张白色视图，找出隐藏的黑块</strong><small>亲手反推，再比较不同的摆法</small></span>›</button>
     <button class="lesson-choice" data-lesson="unfold"><b>03</b><span><strong>展开长方体，追踪同一个角块</strong><small>切换排法，观察三维方块如何对应平面格</small></span>›</button>
+    <button class="lesson-choice" data-lesson="fold"><b>04</b><span><strong>画一张展开图，折成立体</strong><small>给六个面涂色，折回后检查图案的方向</small></span>›</button>
     <details><summary>几个容易混淆的操作</summary>
       <p>分层编辑的上方是后排，第 1 层在最下面。点空格放方块。上下左右都可以连续拖动旋转，题目的方向保持不变。点「复位」或按 R 回到初始视角和大小。</p>
       <p>白色是看见白块，× 是整条视线没有方块，? 是还没给条件。主视与后视、左视与右视、俯视与仰视各选一个方向，选两组或三组即可。</p>
@@ -461,6 +540,8 @@
   <script src="solver.js"></script>
   <script src="diagnostics.js"></script>
   <script src="unfold.js"></script>
+  <script src="fold.js"></script>
+  <script src="fold-editor.js"></script>
   <script src="renderer3d.js"></script>
   <script src="library.js"></script>
   <script src="workspace.js"></script>

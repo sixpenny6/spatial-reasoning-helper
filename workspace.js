@@ -15,6 +15,12 @@
       ['#btnEnumGroupModels', '点「查看同组其他摆法」，确认这一张俯视图背后有几种模型。', 'group', '本题只有一种摆法。其他题里，一张俯视图也可能对应多个模型。'],
       ['[data-cam="top"]', '点画布上方的「上」，把模型和右侧的俯视图对照。', 'camera-top', '从上往下看，右后是黑色，左前是空位。']
     ],
+    fold: [
+      ['#foldThumbs', '选一张不同的展开图。蓝色标出基准面。', 'fold-layout', '排法选好了。现在可以按题目给六个面上色。'],
+      ['#foldGrid', '点展开图上的一个白格，把它涂黑。', 'fold-paint', '这一格属于一个面。同一角块的其他面可以单独涂色。'],
+      ['#foldGenerate', '点「生成立体图」，从有图案的一侧观察。', 'fold-generate', '拖动立体图可以看背面。试试顶部的六个方向按钮。'],
+      ['.canvas-stage', '点立体图上的一个小格，看展开图上哪一格亮起。', 'fold-locate', '蓝框标出同一格。整块都是一种颜色的题，也可以开启「同块联涂」。']
+    ],
     unfold: [
       ['#netStage', '左前顶角已选中。找一找展开图上同时亮起的 3 格，它们属于同一个方块。', null],
       ['.canvas-stage', '点立体图中间一层的任意方块，观察展开图的蓝框。', 'net-2', '长棱中段只露出两个面，所以联动 2 格。'],
@@ -30,6 +36,8 @@
     return {
       version:1, mode:state.mode, model:state.buildModel.toJSON(),
       gray:state.grayEnabled, currentLayer:state.currentLayer, all:state.showAllSixViews,
+      fold:state.fold && {...state.fold, colors:{...state.fold.colors}},
+      foldLinked:state.foldUI?.linked, foldLabels:state.foldUI?.labels,
       unfold:{presetId, baseFaceId, baseRotSteps, globalRotSteps, showCreases, showFaceLabels, showEdgePairs, showCornerIds},
       question:{
         dims:{...s.dims}, activeViews:[...s.activeViews], counts:{...s.counts},
@@ -96,6 +104,15 @@
     for (const k of ['baseRotSteps','globalRotSteps']) target.unfold[k] = u[k]&3;
     loadQuestion(target.solve,data.question);
     target.mode = ['build','solve','unfold'].includes(data.mode) ? data.mode : 'build';
+    if (data.fold) {
+      target.fold = global.SpatialFold.restore(data.fold);
+      if (Object.values(target.fold.colors).includes(global.SpatialCore.CELL.GRAY)) target.grayEnabled = true;
+      if (target.foldUI) {
+        target.foldUI.linked = data.foldLinked === true;
+        target.foldUI.labels = data.foldLabels !== false;
+      }
+      if (data.mode === 'fold') target.mode = 'fold';
+    }
   }
   global.SpatialWorkspace = {lessons, pack, restore, loadQuestion};
 })(typeof window !== 'undefined' ? window : globalThis);

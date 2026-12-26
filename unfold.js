@@ -628,6 +628,7 @@
   }
 
   global.SpatialUnfold = {
+    orientationTransform,
     reorientModel,
     reorientPoint,
     FACE_BASES,
