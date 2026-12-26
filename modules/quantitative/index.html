@@ -1,0 +1,327 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>行测行程问题理解助手 · 数量关系</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <div class="app-shell">
+    <!-- Top Header -->
+    <header class="topbar">
+      <div class="brand">
+        <div class="brand-mark" aria-hidden="true">
+          <svg viewBox="0 0 28 28" width="24" height="24">
+            <line x1="3" y1="19" x2="25" y2="19" stroke="#94a3b8" stroke-width="2" stroke-linecap="round" />
+            <circle cx="8" cy="14" r="4" fill="#185cc3" />
+            <circle cx="20" cy="14" r="4" fill="#d97706" />
+            <path d="M12.5 8 L16 8 L14.5 6.2 M16 8 L14.5 9.8" stroke="#059669" stroke-width="1.6" fill="none" stroke-linecap="round" stroke-linejoin="round" />
+          </svg>
+        </div>
+        <div class="brand-text">
+          <h1>行测行程问题理解助手</h1>
+          <div class="brand-meta">
+            <span class="brand-sub" id="saveStatus" role="status">本机草稿</span>
+            <a class="back-home-link" href="../../index.html" title="切换到判断推理 · 立体图形助手">← 立体图形助手</a>
+          </div>
+        </div>
+      </div>
+
+      <nav class="mode-tabs" role="tablist" aria-label="行程类型">
+        <button class="mode-tab active" data-mode="meet" role="tab" aria-selected="true">
+          相遇问题（相向）
+        </button>
+        <button class="mode-tab" data-mode="chase" role="tab" aria-selected="false">
+          追及问题（同向）
+        </button>
+      </nav>
+
+      <div class="topbar-actions">
+        <label class="preset-picker">
+          <select id="presetSelect" aria-label="选择历年真题示例">
+            <option value="">选择示例题目</option>
+          </select>
+        </label>
+        <a class="chip-toggle" href="新手指南.html" target="_blank" rel="noopener">新手指南</a>
+        <button id="btnLibrary" class="chip-toggle" type="button">我的存档</button>
+        <button id="btnGuide" class="btn-primary" type="button">新手引导</button>
+      </div>
+    </header>
+
+    <!-- Preset Context Banner -->
+    <div id="contextBanner" class="context-banner hidden">
+      <div class="context-banner-text">
+        <strong id="contextBannerTitle"></strong>
+        <span id="contextBannerDesc"></span>
+      </div>
+      <button id="btnCloseBanner" class="icon-btn" type="button" title="关闭提示">×</button>
+    </div>
+
+    <!-- Guided Lesson Strip -->
+    <section id="lesson" class="lesson hidden" aria-label="互动跟练">
+      <span id="lessonStep"></span>
+      <div id="lessonCopy" role="status" aria-live="polite"></div>
+      <button id="lessonDemo" class="btn-sm" type="button">帮我演示</button>
+      <button id="lessonNext" class="btn-primary" type="button">下一步</button>
+      <button id="lessonEnd" class="link-btn" type="button">退出练习</button>
+    </section>
+
+    <!-- Main 3-Column Workbench -->
+    <main class="workbench">
+      <!-- LEFT PANEL: Scenario & Parameter Controls -->
+      <aside class="panel panel-left" id="leftPanel">
+        <div class="card">
+          <div class="card-head">
+            <h2>1　出发方式与单位</h2>
+            <button class="link-btn" id="btnResetParams" type="button">恢复默认</button>
+          </div>
+          <div class="seg-row" role="group" aria-label="出发方式">
+            <button class="pill-btn active" data-timing="sync" type="button">同时出发</button>
+            <button class="pill-btn" data-timing="async" type="button">非同时出发</button>
+          </div>
+          <div class="unit-pills" role="group" aria-label="单位体系">
+            <button class="pill-btn active" data-unit="kmh" type="button">km / h</button>
+            <button class="pill-btn" data-unit="mmin" type="button">m / min</button>
+            <button class="pill-btn" data-unit="ms" type="button">m / s</button>
+          </div>
+          <p class="hint-micro" id="modeBriefText">
+            甲从左端 A 向右，乙从右端 B 向左，相向而行。
+          </p>
+        </div>
+
+        <div class="card">
+          <div class="card-head">
+            <h2>2　距离与速度调节</h2>
+            <span class="dim-badge" id="scenarioBadge">相遇 · 同时</span>
+          </div>
+
+          <div class="param-group">
+            <!-- Initial Distance -->
+            <div class="param-row" id="ctrlDistance" data-field="distance">
+              <div class="param-top">
+                <label class="param-label" for="numDistance" id="lblDistance">两地初始距离 D</label>
+                <div class="param-input-wrap">
+                  <input class="param-num" type="number" id="numDistance" min="0" step="10" value="300" />
+                  <span class="param-unit" data-unit-dist>km</span>
+                </div>
+              </div>
+              <input class="param-slider" type="range" id="rngDistance" min="0" max="600" step="10" value="300" aria-label="初始距离滑块" />
+            </div>
+
+            <!-- Agent A -->
+            <div class="param-row agent-a" id="ctrlVA" data-field="vA">
+              <div class="param-top">
+                <label class="param-label" for="numVA">
+                  <span class="dot-badge a"></span><span id="lblVA">甲速度（从 A 出发）</span>
+                </label>
+                <div class="param-input-wrap">
+                  <input class="param-num" type="number" id="numVA" min="1" step="5" value="60" />
+                  <span class="param-unit" data-unit-speed>km/h</span>
+                </div>
+              </div>
+              <input class="param-slider" type="range" id="rngVA" min="5" max="150" step="5" value="60" aria-label="甲速度滑块" />
+
+              <div class="sub-field hidden" id="rowTA" data-field="tA">
+                <label class="sub-field-label" for="numTA">甲出发时刻 t甲</label>
+                <div class="param-input-wrap">
+                  <input class="param-num" type="number" id="numTA" min="0" step="0.5" value="0" />
+                  <span class="param-unit" data-unit-time>h</span>
+                </div>
+              </div>
+              <input class="param-slider hidden" type="range" id="rngTA" min="0" max="10" step="0.5" value="0" aria-label="甲出发时刻滑块" />
+            </div>
+
+            <!-- Agent B -->
+            <div class="param-row agent-b" id="ctrlVB" data-field="vB">
+              <div class="param-top">
+                <label class="param-label" for="numVB">
+                  <span class="dot-badge b"></span><span id="lblVB">乙速度（从 B 出发）</span>
+                </label>
+                <div class="param-input-wrap">
+                  <input class="param-num" type="number" id="numVB" min="1" step="5" value="40" />
+                  <span class="param-unit" data-unit-speed>km/h</span>
+                </div>
+              </div>
+              <input class="param-slider" type="range" id="rngVB" min="5" max="150" step="5" value="40" aria-label="乙速度滑块" />
+
+              <div class="sub-field hidden" id="rowTB" data-field="tB">
+                <label class="sub-field-label" for="numTB">乙出发时刻 t乙</label>
+                <div class="param-input-wrap">
+                  <input class="param-num" type="number" id="numTB" min="0" step="0.5" value="0" />
+                  <span class="param-unit" data-unit-time>h</span>
+                </div>
+              </div>
+              <input class="param-slider hidden" type="range" id="rngTB" min="0" max="10" step="0.5" value="0" aria-label="乙出发时刻滑块" />
+            </div>
+          </div>
+
+          <div class="quick-async-row hidden" id="asyncQuickBar">
+            <button class="btn-xs" id="btnALead" type="button">甲先出发</button>
+            <button class="btn-xs" id="btnBLead" type="button">乙先出发</button>
+            <button class="btn-xs" id="btnSwapTimes" type="button">对调时刻</button>
+          </div>
+          <p class="hint-micro">
+            拖动任意滑块，右侧公式与中间动画会即时联动，帮你直观看清每个参数如何影响结果。
+          </p>
+        </div>
+      </aside>
+
+      <!-- CENTER VIEWPORT: Interactive Animation Stage + Scrubber + Inspector -->
+      <section class="viewport-center">
+        <div class="canvas-toolbar">
+          <div class="view-snaps" id="viewSwitchBar" role="group" aria-label="视图切换">
+            <button class="cam-btn" data-view="track" type="button" title="仅显示路程线段图 (1)">路程线段图</button>
+            <button class="cam-btn" data-view="st" type="button" title="仅显示路程-时间 S-t 图 (2)">S-t 折线图</button>
+            <button class="cam-btn active" data-view="split" type="button" title="上下联动显示 (3)">双图联动</button>
+          </div>
+          <div class="viewport-toggles">
+            <label class="mini-check"><input type="checkbox" id="chkGapBracket" checked /> 间距括号</label>
+            <label class="mini-check"><input type="checkbox" id="chkLeadShade" checked /> 先走阴影</label>
+            <label class="mini-check"><input type="checkbox" id="chkPauseAtEvent" checked /> 相遇/追上自动停</label>
+          </div>
+        </div>
+
+        <div class="canvas-stage">
+          <canvas id="motionCanvas"></canvas>
+          <div class="viewport-status-pill" id="viewportStatus">
+            <span>空格播放/暂停 · 拖动时间轴或 S-t 图可精确查看任意瞬间</span>
+          </div>
+          <div id="clearHighlightBar" class="floating-clear hidden">
+            <span id="clearHighlightLabel">正在高亮步骤对应区域</span>
+            <button id="btnClearHighlight" class="btn-xs" type="button">取消高亮</button>
+          </div>
+        </div>
+
+        <!-- Playback & Scrubber Dock -->
+        <div class="playback-dock">
+          <div class="playback-controls">
+            <div class="play-left">
+              <button class="btn-primary btn-play" id="btnPlayPause" type="button" title="播放或暂停 (Space)">▶ 播放</button>
+              <button class="btn-sm" id="btnResetTime" type="button" title="回到 t=0 (R)">↺ 复位</button>
+              <div class="speed-group" role="group" aria-label="播放倍速">
+                <button class="speed-btn" data-rate="0.5" type="button">0.5×</button>
+                <button class="speed-btn active" data-rate="1" type="button">1×</button>
+                <button class="speed-btn" data-rate="2" type="button">2×</button>
+                <button class="speed-btn" data-rate="4" type="button">4×</button>
+              </div>
+            </div>
+            <div class="time-readout" id="timeReadout">t = 0 / 3.54 小时</div>
+          </div>
+
+          <div class="scrubber-wrap">
+            <input class="timeline-slider" id="timelineSlider" type="range" min="0" max="1000" step="1" value="0" aria-label="运动时间轴" />
+            <div class="keyframe-markers" id="keyframeMarkers"></div>
+          </div>
+
+          <div class="keyframe-jumps" id="keyframeJumps">
+            <button class="jump-chip" id="btnJumpZero" type="button">t = 0 起点</button>
+            <button class="jump-chip align hidden" id="btnJumpAlign" type="button">时间对齐</button>
+            <button class="jump-chip event hidden" id="btnJumpEvent" type="button">跳到相遇瞬间</button>
+          </div>
+        </div>
+
+        <!-- Bottom Live Inspector Strip -->
+        <div class="inspector-strip" id="inspectorStrip">
+          <div class="live-metrics" id="liveMetrics"></div>
+          <div class="inspector-note" id="inspectorNote"></div>
+        </div>
+      </section>
+
+      <!-- RIGHT PANEL: Metrics, Guided Hints & Formula Steps -->
+      <aside class="panel panel-right" id="rightPanel">
+        <!-- Key Conclusion & Diagnosis -->
+        <div class="card">
+          <div class="card-head">
+            <h2>核心结论</h2>
+            <span class="cred-badge ok" id="statusBadge">相遇已求解</span>
+          </div>
+          <div class="metrics-grid" id="metricsGrid"></div>
+          <div class="diagnosis-box hidden" id="diagnosisBox" role="status"></div>
+        </div>
+
+        <!-- Guided Step-by-Step Hints -->
+        <div class="card" id="hintCard">
+          <div class="card-head">
+            <h2>分步提示（先想再看）</h2>
+            <button class="link-btn" id="btnResetHints" type="button">收起</button>
+          </div>
+          <div id="hintContent" class="hint-content">
+            <p class="hint-intro">可以先自己在草稿纸上列式，或点下方「显示提示」一步步对照画布高亮找思路。</p>
+          </div>
+          <div class="hint-actions">
+            <button class="btn-sm btn-accent-soft" id="btnNextHint" type="button">显示提示</button>
+            <button class="btn-sm hidden" id="btnClearHintHighlight" type="button">取消高亮</button>
+          </div>
+        </div>
+
+        <!-- Full Formula & Calculation Process -->
+        <div class="card">
+          <div class="card-head">
+            <h2>公式与解题过程</h2>
+            <span class="brand-sub">点击步骤可联动画布</span>
+          </div>
+          <div class="steps-list" id="stepsList"></div>
+          <div class="ratio-box hidden" id="ratioBox"></div>
+          <div class="unit-tip" id="unitTip"></div>
+        </div>
+      </aside>
+    </main>
+  </div>
+
+  <!-- Guided Lesson Modal -->
+  <dialog id="guideDialog" class="pop">
+    <div class="pop-heading">
+      <h2>跟着做一道行程题</h2>
+      <button data-close type="button" aria-label="关闭新手引导">×</button>
+    </div>
+    <p>每节课都会一步步高亮控件，随时可点「帮我演示」。结束或退出后，会恢复你原来的工作台草稿。</p>
+    <button class="lesson-choice" data-lesson="meet" type="button">
+      <b>01</b>
+      <span><strong>看懂「速度和」与相遇点偏移</strong><small>亲手调快一方速度，观察相遇点如何向慢方移动</small></span>›
+    </button>
+    <button class="lesson-choice" data-lesson="chase" type="button">
+      <b>02</b>
+      <span><strong>跨过「追及临界点」：从追不上到追得上</strong><small>体验 v甲 ≤ v乙 时的发散与超越临界速度的瞬间</small></span>›
+    </button>
+    <button class="lesson-choice" data-lesson="async" type="button">
+      <b>03</b>
+      <span><strong>一招破解「非同时出发」：化异为同</strong><small>定格时间对齐瞬间，看清先走阴影段与剩余路程</small></span>›
+    </button>
+    <details>
+      <summary>快捷键与常见操作提示</summary>
+      <p><strong>空格键</strong> 播放/暂停，<strong>R</strong> 复位到 t = 0，<strong>← / →</strong> 微调时间，<strong>1 / 2 / 3</strong> 切换线段图 / S-t 图 / 双图联动。</p>
+      <p>在 S-t 折线图区域按住鼠标左右拖动，可以直接精准拖拽时间线；点击路程图上方的相遇/追上旗帜可一键定位到该时刻。</p>
+      <p>想了解更多行测高频题型与解题口诀，可以打开顶栏的「新手指南」。</p>
+    </details>
+  </dialog>
+
+  <!-- Library / Save Dialog -->
+  <dialog id="libraryDialog" class="pop">
+    <div class="pop-heading">
+      <h2>我的存档</h2>
+      <button data-close type="button" aria-label="关闭存档">×</button>
+    </div>
+    <p id="storageNote">当前题目草稿自动保存在本机浏览器。你也可以命名保存多道自定义错题或导出 JSON 文件。</p>
+    <div class="save-row">
+      <input id="saveName" aria-label="题目名称" placeholder="给这道行程题起个名字" maxlength="40" />
+      <button class="btn-primary" id="saveModel" type="button">保存题目</button>
+    </div>
+    <div id="saveList"></div>
+    <div class="file-tools">
+      <button class="btn-sm" id="exportModel" type="button">下载题目文件</button>
+      <button class="btn-sm" id="importModel" type="button">打开题目文件</button>
+      <input type="file" accept=".json,application/json" class="hidden" id="modelFile" />
+    </div>
+    <p id="saveNotice" role="status"></p>
+  </dialog>
+
+  <div id="toast" class="toast hidden" role="status"></div>
+
+  <script src="motion-core.js"></script>
+  <script src="motion-steps.js"></script>
+  <script src="motion-canvas.js"></script>
+  <script src="motion-workspace.js"></script>
+  <script src="app.js"></script>
+</body>
+</html>
